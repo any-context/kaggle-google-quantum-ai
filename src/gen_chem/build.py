@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""gen_chem: build the dfthcsos part (15 ANGLE_k loaders + submission.npz) from pinned public inputs.
+
+    .venv/bin/python -m src.gen_chem.build --target p30 --out build/gen/gen-chem/out [--no-verify]
+    (or .venv/bin/python src/gen_chem/build.py ...)
+
+Steps (see README.md):
+  1. inputs: check build/gen/vendor/gen_chem_inputs/MANIFEST.sha256 (ThemBones milestone set / generators
+     and the almondlabs notebook, both Apache-2.0).
+  2. loaders: angle_k_k.kmb written by kickmix's kmb writer from the ThemBones .kmx (12 loaders), and the
+     3 almondlabs replaced loaders (k5, k6, k7) decoded from the notebook's base85 data (json + ast only,
+     the notebook is never executed). [Compiling the loaders from the words is OPEN: see README.]
+  3. words: recovered from the 15 loaders by the official verifier's simulator (recover_words_from_circuits).
+  4. weights: OUR computation. Start = ThemBones set W/H2_I (published input); alternate
+     augmented-Lagrangian L-BFGS-B refit (fit.refit) and the exact Givens L1 column gauge (fit.givens_sweep)
+     under the gates error_1, error_2 <= 0.02 and E_gap > floor, until lambda_eff <= target or the schedule ends.
+  5. submission.npz: U = decoded two-body vectors (computed), W / H2_I = step 4, H1_I / Hsym_lower = the
+     verifier's packaged fixed shifts, tree_edges = ThemBones input, angle_words = step 3; deterministic zip.
+  6. official verifier: tools/local_cv.py <portfolio> --tasks dfthcsos (invsqrt / dqi symlinked from P30).
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import base64
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import zipfile
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "data" / "verifiers"))
+VENDOR = ROOT / "build" / "gen" / "vendor" / "gen_chem_inputs"
+P30 = ROOT / "build" / "sub" / "P30" / "pf"
+
+import numpy as np  # noqa: E402
+
+TARGETS = {
+    # lambda_eff to reach (P30 chem = almondlabs + our Givens sweep), P30 chem cost
+    "p30": dict(lambda_target=46.928570150545, cost=255327556.618),
+}
+ALMOND_LOADERS = (5, 6, 7)
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def check_inputs():
+    bad = []
+    for line in (VENDOR / "MANIFEST.sha256").read_text().splitlines():
+        h, rel = line.split(None, 1)
+        if sha(VENDOR / rel) != h:
+            bad.append(rel)
+    if bad:
+        raise SystemExit(f"input manifest mismatch: {bad}")
+    log("inputs OK", VENDOR)
+
+
+def almond_loader_kmb():
+    """The notebook's CHEM_REPLACED_LOADERS_B85 (circuits only; W / H2_I data of the notebook are NOT read)."""
+    nb = json.loads((VENDOR / "almondlabs.ipynb").read_text())
+    for c in nb["cells"]:
+        if c["cell_type"] != "code":
+            continue
+        try:
+            tree = ast.parse("".join(c["source"]))
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                    and node.targets[0].id == "CHEM_REPLACED_LOADERS_B85"):
+                d = ast.literal_eval(node.value)
+                return {int(k): zlib.decompress(base64.b85decode(v)) for k, v in d.items()}
+    raise SystemExit("CHEM_REPLACED_LOADERS_B85 not found")
+
+
+def build_loaders(out: Path):
+    import kickmix as km
+    out.mkdir(parents=True, exist_ok=True)
+    alm = almond_loader_kmb()
+    assert sorted(alm) == list(ALMOND_LOADERS), sorted(alm)
+    for k in range(15):
+        dst = out / f"angle_k_{k}.kmb"
+        if k in alm:
+            dst.write_bytes(alm[k])
+        else:
+            km.Circuit.from_file(str(VENDOR / "tb_loaders_kmx" / f"angle_k_{k}.kmx")).to_file(str(dst), format="kmb")
+    log("loaders written:", {k: sha(out / f"angle_k_{k}.kmb")[:8] for k in range(15)})
+
+
+def recover_words(dirpath: Path, num_vectors: int, num_angles: int):
+    from dfthcsos.scoreinfra.circuits import load_circuits, recover_words_from_circuits
+    circ = load_circuits(dirpath)
+    words, layout, toffoli = recover_words_from_circuits(circ, num_vectors=num_vectors, num_angles=num_angles,
+                                                         shots_per_address=1, seed=0)
+    return np.asarray(words, dtype=np.int64), int(layout.brot), float(toffoli)
+
+
+def compute_weights(inputs, words, edges, brot, w, h, lambda_target, rounds, inner, sweeps, max_minutes=60.0,
+                    min_gain=2e-6, logf=log):
+    import torch
+    torch.set_num_threads(int(os.environ.get("GEN_CHEM_THREADS", "4")))
+    from gen_chem.model import FastModel, official, gates_ok
+    from gen_chem.fit import refit, givens_sweep
+    M = FastModel(inputs, words, edges, brot)
+    o = official(inputs, words, edges, brot, w, h)
+    logf(f"start (ThemBones weights, our words): lambda_eff {o['lambda_eff']:.12f} gates {gates_ok(o)}")
+    best = (o["lambda_eff"] if gates_ok(o) else np.inf, w, h)
+    st = {}
+    t_start = time.time()
+    for rnd in range(rounds):
+        prev = best[0]
+        w, h = givens_sweep(w, h, sweeps=sweeps, log=lambda *_: None)
+        o = official(inputs, words, edges, brot, w, h)
+        logf(f"round {rnd} gauge: lambda_eff {o['lambda_eff']:.12f} gates {gates_ok(o)}")
+        if gates_ok(o) and o["lambda_eff"] < best[0]:
+            best = (o["lambda_eff"], w, h)
+        w, h, _ = refit(M, w, h, outer=8, inner=inner, state=st, e2_ref=o["error_2"], log=lambda *_: None)
+        o = official(inputs, words, edges, brot, w, h)
+        logf(f"round {rnd} refit: lambda_eff {o['lambda_eff']:.12f} err1 {o['error_1']:.15f} "
+             f"err2 {o['error_2']:.15f} E_gap {o['E_gap']:.12f} gates {gates_ok(o)}")
+        if gates_ok(o) and o["lambda_eff"] < best[0]:
+            best = (o["lambda_eff"], w, h)
+        if best[0] <= lambda_target - 1e-9:
+            logf(f"target reached ({best[0]:.12f} <= {lambda_target:.12f})")
+            if prev - best[0] < min_gain:
+                logf("round gain below min_gain: stop")
+                break
+        if time.time() - t_start > 60 * max_minutes:
+            logf("time budget reached: stop")
+            break
+    # final gauge polish
+    w, h = givens_sweep(best[1], best[2], sweeps=4 * sweeps, log=lambda *_: None)
+    o = official(inputs, words, edges, brot, w, h)
+    if gates_ok(o) and o["lambda_eff"] < best[0]:
+        best = (o["lambda_eff"], w, h)
+    logf(f"weights done: lambda_eff {best[0]:.12f} (target {lambda_target:.12f})")
+    return best
+
+
+def npy(arr):
+    b = io.BytesIO()
+    np.save(b, arr, allow_pickle=False)
+    return b.getvalue()
+
+
+def write_npz(path: Path, arrays: dict):
+    with zipfile.ZipFile(path, "w") as z:
+        for k, v in arrays.items():
+            zi = zipfile.ZipInfo(f"{k}.npy", date_time=(1980, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_STORED
+            zi.external_attr = 0o600 << 16
+            z.writestr(zi, npy(v))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--target", default="p30", choices=sorted(TARGETS))
+    ap.add_argument("--out", type=Path, default=ROOT / "build" / "gen" / "gen-chem" / "out")
+    ap.add_argument("--rounds", type=int, default=40)
+    ap.add_argument("--inner", type=int, default=300)
+    ap.add_argument("--sweeps", type=int, default=10)
+    ap.add_argument("--max-minutes", type=float, default=60.0)
+    ap.add_argument("--min-gain", type=float, default=2e-6)
+    ap.add_argument("--start", type=Path, default=None,
+                    help="optional npz with W/H2_I to start from (must be an earlier output of THIS program)")
+    ap.add_argument("--no-verify", action="store_true")
+    a = ap.parse_args()
+    T = TARGETS[a.target]
+    check_inputs()
+    from dfthcsos.verify import load_inputs
+    from dfthcsos.scoreinfra.reference import load_fixed_shifts
+    from dfthcsos.scoreinfra.dfthc_math import reconstruct_u_vectors
+
+    out_pf = a.out / "pf"
+    dd = out_pf / "dfthcsos"
+    build_loaders(dd)
+    tb = dict(np.load(VENDOR / "tb_set_submission.npz", allow_pickle=False))
+    edges = np.asarray(tb["tree_edges"], dtype=np.int64)
+    R, B, C = tb["W"].shape
+    N = edges.shape[0] + 1
+    words, brot, tof = recover_words(dd, N + R * B, N - 1)
+    log(f"words recovered from the loaders: {words.shape} brot {brot} toffoli/pass {tof}")
+    shifts = load_fixed_shifts()
+    u = reconstruct_u_vectors(words / (1 << (brot - 1)), edges)
+    u = u / np.linalg.norm(u, axis=1, keepdims=True)
+    U = np.ascontiguousarray(u[N:].reshape(R, B, N), dtype=np.float64)
+    start = tb if a.start is None else dict(np.load(a.start))
+    params = dict(U=U, W=np.asarray(start["W"], np.float64), H2_I=np.asarray(start["H2_I"], np.float64),
+                  H1_I=shifts["H1_I"], Hsym_lower=shifts["Hsym_lower"], tree_edges=edges)
+    inputs = load_inputs(params)
+    lam, w, h = compute_weights(inputs, words, edges, brot, params["W"], params["H2_I"], T["lambda_target"],
+                                a.rounds, a.inner, a.sweeps, a.max_minutes, a.min_gain)
+    params.update(W=np.ascontiguousarray(w, np.float64), H2_I=np.ascontiguousarray(h, np.float64),
+                  angle_words=words)
+    write_npz(dd / "submission.npz", params)
+    np.savez(a.out / "weights.npz", W=params["W"], H2_I=params["H2_I"])
+    log("submission.npz", sha(dd / "submission.npz")[:16])
+    for t in ("invsqrt.kmb", "dqi.kmb"):
+        p = out_pf / t
+        if not p.exists():
+            p.symlink_to(os.path.relpath((P30 / t).resolve(), out_pf))
+    rep = dict(target=a.target, lambda_eff_fast=lam, npz_sha256=sha(dd / "submission.npz"),
+               loaders={k: sha(dd / f"angle_k_{k}.kmb") for k in range(15)})
+    if not a.no_verify:
+        r = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "tools" / "local_cv.py"), str(out_pf),
+                            "--tasks", "dfthcsos", "--tag", "gen_chem"], capture_output=True, text=True)
+        print(r.stdout[-3000:], r.stderr[-2000:])
+        rep["verifier_stdout"] = r.stdout[-3000:]
+    (a.out / "report.json").write_text(json.dumps(rep, indent=1))
+    log("done", a.out)
+
+
+if __name__ == "__main__":
+    main()

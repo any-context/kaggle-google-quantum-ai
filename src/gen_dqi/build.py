@@ -1,0 +1,84 @@
+"""One-command DQI build.
+
+    cd src && ../.venv/bin/python -m gen_dqi.build --out X.kmb [--base tb901] [--source ticket|chain]
+        [--pass measure_first ...] [--no-pass] [--reroll LABEL | --no-reroll] [--report X.json]
+    ../.venv/bin/python -m gen_dqi.build --inventory        # the ThemBones chain's inputs, present / missing
+
+--base     tb901: ThemBones DQI Q901 (base_tb901). --source ticket (default): file A from the published ticket by
+           our own strip (2c043a9a); --source chain: the team's generator chain (blocked: machine-only inputs, see
+           --inventory).
+--pass     own passes on file A, in order (default: measure_first = P30's rewrite).
+--reroll   re-roll label appended last as INFO_TAG 'reroll:<label>' (default r46zd20Aa = the gift ticket; with the
+           default pass this reproduces P30's dqi 52ba9691 byte for byte). --no-reroll writes file A + passes.
+Output: binary kmb (own writer, same bytes as kickmix's format v2). Prints sha256 / md5 and static counts.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = 'gen_dqi'
+
+from . import base_tb901, kmb as K, ticket as T  # noqa: E402
+from .passes import PASSES  # noqa: E402
+
+P30_DQI = dict(sha256='52ba96918ad30d74024d8c11ca948e9d63c9ec764787de6c1c3fdfa12a13d595',
+               md5='368919113f6c8319e22e4f734ab81279')
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out')
+    ap.add_argument('--base', default='tb901', choices=['tb901'])
+    ap.add_argument('--source', default='ticket', choices=['ticket', 'chain'])
+    ap.add_argument('--ticket', default=str(base_tb901.TICKET))
+    ap.add_argument('--pass', dest='passes', action='append', choices=sorted(PASSES))
+    ap.add_argument('--no-pass', action='store_true')
+    ap.add_argument('--reroll', default=base_tb901.TICKET_LABEL)
+    ap.add_argument('--no-reroll', action='store_true')
+    ap.add_argument('--report')
+    ap.add_argument('--inventory', action='store_true')
+    a = ap.parse_args(argv)
+    if a.inventory:
+        inv = base_tb901.chain_inventory()
+        for r in inv['rows']:
+            print(f"{'ok ' if r['present'] else ('MISSING' if r['blocker'] else 'local')} {r['name']}: {r['note']}\n"
+                  f"        read by {r['read_by']}")
+        print('chain runnable:', inv['runnable'], 'blockers:', len(inv['blockers']))
+        return 0 if inv['runnable'] else 3
+    if not a.out:
+        ap.error('--out is required')
+    t0 = time.time()
+    k, info = base_tb901.build(source=a.source, ticket_path=a.ticket)
+    info['steps'] = []
+    passes = [] if a.no_pass else (a.passes or ['measure_first'])
+    for name in passes:
+        t1 = time.time()
+        before = k.static_counts()
+        k, pinfo = PASSES[name](k)
+        after = k.static_counts()
+        info['steps'].append(dict(name=name, info=pinfo, before=before, after=after, seconds=round(time.time() - t1, 1)))
+        print(f'{name}: Toffoli-like {before["toffoli_like"]} -> {after["toffoli_like"]} '
+              f'({after["toffoli_like"] - before["toffoli_like"]:+d}), ops {after["ops"]}')
+    if not a.no_reroll:
+        k = T.append(k, a.reroll)
+        info['reroll'] = a.reroll
+    hashes = K.write(k, a.out)
+    info.update(out=a.out, **hashes, static=k.static_counts(), seconds=round(time.time() - t0, 1))
+    tag = ''
+    if not a.no_reroll and a.reroll == base_tb901.TICKET_LABEL and passes == ['measure_first']:
+        tag = '  == P30 dqi 52ba9691' if hashes == P30_DQI else '  != P30 dqi (expected 52ba9691)'
+    print(f'wrote {a.out}: sha256 {hashes["sha256"]} md5 {hashes["md5"]}{tag}  ({info["seconds"]} s)')
+    print('static', info['static'])
+    if a.report:
+        Path(a.report).write_text(json.dumps(info, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
