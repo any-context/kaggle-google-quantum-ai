@@ -94,6 +94,7 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 ## 6. Current state (update when the base moves)
 
 - Next: **P30** `build/sub/P30/` staged (CV 31.68179 = P29 + almondlabs chem + own Givens gauge sweep + arsen123 measure-first DQI).
+- Generators (2026-11-21, `notes/GEN_LEDGER.md` §9, rules `docs/PRIZE_RULES.md`): invsqrt `gen_invsqrt --base tb39` eligible; `src/gen_dqi` rebuilds P30 DQI byte-exact but its base file A is not rebuildable (7 unpublished ThemBones inputs); `src/gen_chem` own refit gives chem 255,316,837.9 (−0.0042 %, not staged alone; loaders + start weights still public). Syndrome-style stash for Q38: no-go (≥77 vs +42.5, estimate-based).
 - Base **P29** `build/sub/P29/` (submitted 58625514, public 31.67924): ThemBones gift adopted unchanged (Apache-2.0): invsqrt Q39 63,055.044
   (FC fork of Syed's generator, generator sources public), dqi Q901 3.32668953e11 (atakanaldemir c44 kit lineage), chem Q405
   255,384,620.969. CV default 31.67924. Our old patches (maoxin 44Q / ozertuu 890Q lineages) do not port. ~90 teams tie at 31.67924:
