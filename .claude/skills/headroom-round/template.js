@@ -10,7 +10,7 @@ const ROUND = 'N'
 const BASE = `BASE = P__ : build/sub/P__/pf/ = invsqrt.kmb (md5 ..., cost ..., Q=44), dqi.kmb (md5 ..., static ... Toffoli-like, Q=890), dfthcsos/ (...). CV default ...`
 
 const PREFIX = `You are one agent of a parallel headroom-search round (round ${ROUND}) for the Kaggle "Google Quantum AI — Verifiable Quantum Circuit Compilation" competition. Repo: /home/koki/Documents/kaggle-google-quantum-ai.
-Read FIRST: AGENTS.md (scoring model, exchange rates, method ladder, shared rules), the skill .claude/skills/lever-proof/SKILL.md (how to work one spot), and the last rounds of notes/EVO_LOG.md (what is CLOSED with proofs: do NOT redo closed work unless your brief gives a new premise). Then read the prior NOTES.md files named in your track.
+Read FIRST: AGENTS.md (scoring model, exchange rates, method ladder, shared rules), the skill .claude/skills/lever-proof/SKILL.md (how to work one spot), docs/EA_METHODS.md (EA representations, fitness, operators, calibration ladder), and the last rounds of notes/EVO_LOG.md (what is CLOSED with proofs: do NOT redo closed work unless your brief gives a new premise). Then read the prior NOTES.md files named in your track.
 
 Hard rules (full list in AGENTS.md §5):
 - Work ONLY under build/evo${ROUND}/<your label>/. Keep NOTES.md there updated after EVERY finding; write final notes BEFORE the structured report.

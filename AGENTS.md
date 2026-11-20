@@ -11,6 +11,7 @@ Procedures live in skills under `.claude/skills/`; this file holds the model, th
 | `public-sweep` | the 12-hourly sweep of public kernels/datasets and re-porting our own patches onto a new base |
 | `verify-stage` | turning a candidate into a verified, staged portfolio (binary kmb, CV, zip, registry) |
 
+EA / GPU search methodology (representations, fitness, operators, calibration ladder, catalog): `docs/EA_METHODS.md`.
 Reusable research tools: `tools/evo/` (see its README). History: `notes/EVO_LOG.md` (rounds 1–38, what is closed and by which proof). Per-track notes:
 `build/evoN/<label>/NOTES.md`. CV practice: `docs/LOCAL_CV.md`. Submissions: `submissions/registry.jsonl`.
 
@@ -87,11 +88,11 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 
 ## 6. Current state (update when the base moves)
 
-- Base **P28** `build/sub/P28/` (staged, ACCEPT, not yet submitted): P27 + manwithacat HW-31 19-Toffoli GF(2^6) inverse
+- Base **P28** `build/sub/P28/` (submitted 58598958, public 28.24542): P27 + manwithacat HW-31 19-Toffoli GF(2^6) inverse
   leaf at 103 sites (dqi b7c1978a, static 365,927). invsqrt maoxin123 acc7b9c8 + own final-tail port (74,356.231, Q44); dqi
   ozertuu e208d350 + own 18 q889 retentions + own 16 GF(8) zero tests + goodpjw2008 swap-collapse + HW-31; chem Leo Tang
   loaders + manvenderraparia refit 6ef06081. CV default 28.24543.
-- Last submitted: P27, public 28.24277 (matched local). LB top ≈ 31.7; reaching it needs ×1.42 (frontier-gap recon, run 31: invsqrt
+- Last submitted: P28, public 28.24542 (matched local). LB top ≈ 31.7; reaching it needs ×1.42 (frontier-gap recon, run 31: invsqrt
   is the likely carrier, −18..−20 %; DQI −8..−10 %; chem ≤ −5 %).
 - Gadget-level headroom is effectively exhausted on all three tasks. Open (best first): GF(2^12) multiplier < 42 ANDs
   (~3k copies, +0.28 %/AND; GF(4)-gauge walks and mu_4(6) ≤ 13 undecided); invsqrt new low-Q family with a cheap
