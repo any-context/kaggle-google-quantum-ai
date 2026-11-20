@@ -49,7 +49,7 @@ If the bound equals the deployed cost → CLOSED (state the bound).
     linear matroid parity (`tools/evo/lmp.c`) for pairing problems.
 - Cross-check every UNSAT / optimality claim with an independent encoding or solver (e.g. `codesat2.py`).
 
-## Rung 6 — heuristic search (only if bounds leave a gap)
+## Rung 6 — heuristic search (only if bounds leave a gap; full method in `docs/EA_METHODS.md`)
 - EA / flip-graph / SA, GPU when possible, seeded with the deployed implementation and with independent seeds.
 - **Calibrate first** on an instance with a known optimum (e.g. GF(2^10) multiplier 39 → 33). An uncalibrated
   null is weak and must be reported as such.
