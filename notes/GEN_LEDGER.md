@@ -293,3 +293,9 @@ liveness の出所は evo32 `inv-q-liveness`（P25 は P28 とほぼ同じ）、
 | **G3 M1 掃引と L = 35 判定** | (a) sw_model（temp copy、python -I）で TB39 設計の算術誤差と tol の余りを測り、L = 35（32 回転）が成立するか判定。(b) emit つまみ（FCGEN、cfg sched2/h1c/rowopt_*、q18 program、追加 lend 候補）を `stop_after='emit'` で格子掃引し、上位 5 点だけ full build | 公式 PASS で **Q39 かつ cost < 63,055.04**（1 Tof/shot = −39 単位から採用候補）。default salt に加え multi-salt（AGENTS の規則）で悪化なし。(a) が否なら L = 35 を数値つきで閉じる | 1 日 | heavy1（full build は 1 本ずつ） |
 
 G1 の結果で分岐: Q38 が開いていれば G1 → q33 退役の emit 変更（G4 = M2 本線）、閉じていれば G3 の M1 に集中。
+
+## 8. G1–G3 結果（2026-11-21）
+- **G1 Q38: no-go（証明ではない）**。厳密下限は合計 +5 のみ、最良見積り ≥ +77、分岐 +42.5。H1/MAIN2/END が cap 38 を拒否。q33 = H1 carry（T0 ビット）の再構築は ≥5 AND（厳密）・見積り ≥55。q33 を 25 Tof 未満で作り直せれば再開。
+- **G2: 自前パス**（passes/kops, hmr_early, xpair, relabel, smallfn, squeeze, rt5, width_step）で TB の 40→39 幅ステップを byte 一致で再現（c639a045）。`--own-width-step`。後段パスでは Q38 不可（3671 個の relief op のうち 1933 個が未被覆）。全定義域 4 モード同値テスト tests/equiv4.py。
+- **G3: L=35 は閉鎖**（q26 を外した厳密 LP の margin −0.077 tol）。TB の角度はすでに LP 最適。emit つまみ約 120 通りで、位相関数を保ったまま下がるものなし。cap 40 は −20.26 Tof ＝ 39 本目の線の値段。
+- **chem**: almondlabs（Apache-2.0）+ **自前の厳密 Givens L1 ゲージ掃引**で −232.7 単位 → 255,327,556.618。DQI: arsen123 の measure-first 6 箇所（−6 T、厳密な恒等式）。→ **P30 CV 31.68179**。

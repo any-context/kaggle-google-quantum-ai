@@ -5,7 +5,7 @@ Own code, derived from our evo32 bsim / build/gen/recon/synthesis/bsim46.py, ext
   * optional dyadic phase tracking: a mod-8 counter in units of pi/4 (3 bit-planes) for Z, S, T-type Z_POW
     (exponent a multiple of 0.25), CZ, CCZ, NEG, and the HMR outcome phase (-1)^(b*v).  Generic Z_POW
     rotations (non-dyadic exponents) are counted but not tracked; they only occur in div_phase.
-  * HMR outcomes: 'random' (seeded) or 'zero' (b = 0, no measurement phase, no fixups fire).
+  * HMR outcomes: 'random' (seeded), 'zero' (b = 0, no measurement phase, no fixups fire) or 'one' (b = 1 everywhere).
 Basis semantics: X, CX, CCX, SWAP, CSWAP act on values; HMR q b sets q <- 0 and b <- outcome.
 """
 from __future__ import annotations
@@ -138,6 +138,8 @@ class Sim:
             if self.hmr == 'random':
                 r = self.rng.integers(0, 2 ** 63, self.nw, dtype=np.uint64) ^ (
                     self.rng.integers(0, 2, self.nw, dtype=np.uint64) << np.uint64(63))
+            elif self.hmr == 'one':
+                r = np.full(self.nw, np.uint64(0xFFFFFFFFFFFFFFFF))
             else:
                 r = np.zeros(self.nw, np.uint64)
             if self.track_phase:

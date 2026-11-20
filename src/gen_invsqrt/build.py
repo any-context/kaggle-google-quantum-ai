@@ -12,6 +12,7 @@
           tb39: the 39Q ThemBones circuit (c639a045) from base_tb39.build_tb39 (vendored ThemBones generator);
           knobs via --params (JSON file) and --set KEY=JSON (dotted keys go into nested dicts, e.g.
           --set env.FCGEN='"7,3,0"' --set cfg.cap=40); see base_tb39.DEFAULT_PARAMS / DEFAULT_ENV.
+          --own-width-step [JSON]: TB emit, then our own width step (passes/width_step.py) instead of TB's.
 --pass    run a registered pass (gen_invsqrt.passes) on the listed stages (stage scope) or the whole circuit.
 The output is always written as binary kmb through kickmix.
 """
@@ -123,6 +124,11 @@ def main(argv=None):
     ap.add_argument('--params', help='tb39: JSON file of build_tb39 params')
     ap.add_argument('--set', dest='sets', action='append', default=[], help='tb39: KEY=JSON param override')
     ap.add_argument('--keep', help='tb39: keep the work root here')
+    ap.add_argument('--own-squeeze', nargs='?', const='{}', default=None, metavar='JSON',
+                    help='tb39: disable ThemBones\' service squeeze, run ours (passes/squeeze.py) after the post-chain')
+    ap.add_argument('--own-width-step', nargs='?', const='{}', default=None, metavar='JSON',
+                    help='tb39: replace ThemBones\' width step (early HMR, X pairs, relabel) by our passes '
+                         '(gen_invsqrt/passes/width_step.py); optional JSON opts, e.g. \'{"early": "all"}\'')
     ap.add_argument('--pass', dest='passes', action='append', default=[])
     ap.add_argument('--kmx', help='also write the kmx text here')
     ap.add_argument('--report', help='write a JSON build report here')
@@ -132,6 +138,10 @@ def main(argv=None):
         if a.stage:
             raise SystemExit('--stage is only supported with --base p28')
         params = json.loads(Path(a.params).read_text()) if a.params else {}
+        if a.own_squeeze is not None:
+            params['own_squeeze'] = json.loads(a.own_squeeze) or True
+        if a.own_width_step is not None:
+            params['own_width_step'] = json.loads(a.own_width_step) or True
         r = build_tb39(out, parse_sets(a.sets, params), keep=a.keep)
         print(f"tb39 -> {out} sha256 {r['sha256']}" + ('  (== ThemBones c639a045)' if r['identical'] else '')
               + f"  wires {r['wires']} carry {r['carry']} proof {r.get('proof_pass')}")

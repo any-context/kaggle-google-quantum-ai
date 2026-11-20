@@ -104,6 +104,11 @@ DEFAULT_PARAMS = {
     'src_edits': [],           # [[file, old, new], ...] exact text edits on the source copy (after genpatch)
     'early_wires': 'q18,q19,q20,q21',   # width step: HMRs moved back (r63_inv_ghost_early); '' skips
     'xpair': True, 'relabel': True,     # width step
+    'own_squeeze': False,      # True / dict of passes.squeeze opts: TB's service squeeze (invsqrt_pp_squeeze.py in
+                               # sh/invsqrt_fc_s7service.sh) is disabled and our squeeze runs on the post-chain file
+                               # at target Q-1 (child taken only if it reaches the target and passes tests/equiv4)
+    'tool_edits': [],          # [[path under tools/, old, new], ...] exact edits on the temp copy of TB's tools
+    'own_width_step': False,   # True / dict of passes.width_step opts: our own width step replaces the three above
     'affpass': True,           # P1 exact affine pass
     'pubchain': True,          # post-chain: public fixed point -> service chain -> public fixed point -> T fold
     'chain_env': {'FC_TFOLD': '1', 'FC_ALAP': '1', 'FC_RELAX_ALL': '1'},   # (the chain sets SQ_P1=1 itself)
@@ -272,6 +277,17 @@ def build_tb39(out_kmb, keep=None, params=None, log=print) -> dict:
         S18, R59, Q, PY = L['S18'], L['R59'], L['Q'], L['PY']
         TOOLS = Q / 'tools'
         name = P['name']
+        tedits = list(P['tool_edits'] or [])
+        if P['own_squeeze']:
+            tedits.append(['sh/invsqrt_fc_s7service.sh',
+                           'SQ_P1=${SQ_P1:-0} $P $T/invsqrt_pp_squeeze.py "$cur" s2_$k.kmb > squeeze_$k.log 2>&1',
+                           'echo "TB squeeze disabled (own_squeeze)" > squeeze_$k.log'])
+        for fn, old, new in tedits:
+            p = TOOLS / fn
+            s = p.read_text()
+            if s.count(old) != 1:
+                raise RuntimeError('tool_edit anchor in %s found %d times' % (fn, s.count(old)))
+            p.write_text(s.replace(old, new))
         W = T / 'qcc' / 'ws' / 'f9_i1'
         F = W / 'files'
         for d in ('src', 'cfg', 'prog', 'check/' + name, 'files'):
@@ -370,15 +386,28 @@ def build_tb39(out_kmb, keep=None, params=None, log=print) -> dict:
 
         # ---- width step: HMRs early, X pairs, relabel to peak width
         cur = O / 'invsqrt.kmx'
-        if P['early_wires']:
+        if P['own_width_step']:
+            # our passes (gen_invsqrt/passes: hmr_early, xpair, relabel[, squeeze]) instead of TB's three tools
+            if str(ROOT / 'src') not in sys.path:
+                sys.path.insert(0, str(ROOT / 'src'))
+            from gen_invsqrt.passes.width_step import own_width_step
+            from gen_invsqrt.kmx import read_lines, write_kmx
+            ow = P['own_width_step'] if isinstance(P['own_width_step'], dict) else {}
+            lines, winfo = own_width_step(read_lines(cur), ow, log=log)
+            write_kmx(lines, WD / 'invsqrt.kmx')
+            res['own_width'] = winfo
+            res['relabel'] = 'own: %s' % winfo.get('relabel')
+        elif P['early_wires']:
             (Path(str(O) + '_e')).mkdir()
             run('w_early', [PY, 'r63_inv_ghost_early.py', cur, Path(str(O) + '_e') / 'invsqrt.kmx', P['early_wires']], cwd=TOOLS)
             cur = Path(str(O) + '_e') / 'invsqrt.kmx'
-        if P['xpair']:
+        if P['xpair'] and not P['own_width_step']:
             (Path(str(O) + '_x')).mkdir()
             run('w_xpair', [PY, 'inv_i39_xpair.py', cur, Path(str(O) + '_x') / 'invsqrt.kmx'], cwd=TOOLS)
             cur = Path(str(O) + '_x') / 'invsqrt.kmx'
-        if P['relabel']:
+        if P['own_width_step']:
+            pass
+        elif P['relabel']:
             t = run('w_relabel', [PY, 'inv_i39_relabel.py', cur, WD / 'invsqrt.kmx'], cwd=TOOLS)
             res['relabel'] = t.strip().splitlines()[-1][-200:] if t.strip() else ''
         else:
@@ -415,6 +444,27 @@ def build_tb39(out_kmb, keep=None, params=None, log=print) -> dict:
             res['pubchain'] = t.strip().splitlines()[-2:]
         res['sha_postchain'] = sha256(FIN)
         log('post-chain: %s' % res.get('pubchain'))
+        if P['own_squeeze']:
+            if str(ROOT / 'src') not in sys.path:
+                sys.path.insert(0, str(ROOT / 'src'))
+            from gen_invsqrt.passes.squeeze import squeeze
+            from gen_invsqrt.kmx import read_lines, write_kmb
+            from gen_invsqrt.tests.equiv4 import equiv4
+            so = P['own_squeeze'] if isinstance(P['own_squeeze'], dict) else {}
+            src_l = read_lines(FIN)
+            si = {}
+            new_l = squeeze(src_l, log=log, info=si, **so)
+            si.pop('rebuild_list', None)
+            res['own_squeeze'] = si
+            if new_l is not src_l:
+                if equiv4(src_l, new_l, log=log):
+                    SQ = Path(str(WD) + '.sq')
+                    SQ.mkdir(exist_ok=True)
+                    write_kmb(new_l, SQ / 'invsqrt.kmb')
+                    FIN = SQ / 'invsqrt.kmb'
+                    res['sha_own_squeeze'] = sha256(FIN)
+                else:
+                    log('!! own squeeze child failed EQUIV4: not used')
 
         # ---- R91 split-debt pass (b312 carry)
         carry, LAST = 0, FIN
