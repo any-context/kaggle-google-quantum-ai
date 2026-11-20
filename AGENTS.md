@@ -93,10 +93,10 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 
 ## 6. Current state (update when the base moves)
 
-- Base **P28** `build/sub/P28/` (submitted 58598958, public 28.24542): P27 + manwithacat HW-31 19-Toffoli GF(2^6) inverse
-  leaf at 103 sites (dqi b7c1978a, static 365,927). invsqrt maoxin123 acc7b9c8 + own final-tail port (74,356.231, Q44); dqi
-  ozertuu e208d350 + own 18 q889 retentions + own 16 GF(8) zero tests + goodpjw2008 swap-collapse + HW-31; chem Leo Tang
-  loaders + manvenderraparia refit 6ef06081. CV default 28.24543.
+- Base **P29** `build/sub/P29/` (staged 11/21, ACCEPT): ThemBones gift adopted unchanged (Apache-2.0): invsqrt Q39 63,055.044
+  (FC fork of Syed's generator, generator sources public), dqi Q901 3.32668953e11 (atakanaldemir c44 kit lineage), chem Q405
+  255,384,620.969. CV default 31.67924. Our old patches (maoxin 44Q / ozertuu 890Q lineages) do not port. ~90 teams tie at 31.67924:
+  own improvements on these parts are needed to rank above them.
 - Last submitted: P28, public 28.24542 (matched local). LB top ≈ 31.7; reaching it needs ×1.42 (frontier-gap recon, run 31: invsqrt
   is the likely carrier, −18..−20 %; DQI −8..−10 %; chem ≤ −5 %).
 - Gadget-level headroom is effectively exhausted on all three tasks. Open (best first): GF(2^12) multiplier < 42 ANDs
