@@ -178,6 +178,15 @@ def main():
     ap.add_argument("--start", type=Path, default=None,
                     help="optional npz with W/H2_I to start from (must be an earlier output of THIS program)")
     ap.add_argument("--no-verify", action="store_true")
+    ap.add_argument("--loaders", default="pinned", choices=("pinned", "compile", "hybrid"),
+                    help="pinned: public loader circuits (12 ThemBones + 3 almondlabs); compile: our own compiler "
+                         "(loader_compile.py) for all 15; hybrid: per loader the cheaper of compiled and pinned")
+    ap.add_argument("--words", default="loaders", choices=("loaders", "tb"),
+                    help="word table: 'loaders' = recovered from the pinned loaders (= P30 words, ThemBones + "
+                         "almondlabs patches), 'tb' = angle_words of the ThemBones set npz")
+    ap.add_argument("--reuse-weights", type=Path, default=None,
+                    help="submission.npz of an earlier gen_chem run with the SAME words: reuse its W / H2_I "
+                         "instead of refitting")
     a = ap.parse_args()
     T = TARGETS[a.target]
     check_inputs()
@@ -187,13 +196,40 @@ def main():
 
     out_pf = a.out / "pf"
     dd = out_pf / "dfthcsos"
-    build_loaders(dd)
     tb = dict(np.load(VENDOR / "tb_set_submission.npz", allow_pickle=False))
     edges = np.asarray(tb["tree_edges"], dtype=np.int64)
     R, B, C = tb["W"].shape
     N = edges.shape[0] + 1
+    loader_report = {}
+    if a.loaders == "pinned":
+        build_loaders(dd)
+    else:
+        from gen_chem.loader_compile import compile_family
+        if a.words == "tb":
+            src_words = np.asarray(tb["angle_words"], dtype=np.int64)
+        else:
+            pin = a.out / "pinned_loaders"
+            build_loaders(pin)
+            src_words = recover_words(pin, N + R * B, N - 1)[0]
+        log(f"compiling the 15 loaders from the words ({a.words}) with loader_compile.py")
+        st = compile_family(src_words, dd, log=log)
+        if a.loaders == "hybrid":
+            import kickmix as km
+            pin = a.out / "pinned_loaders"
+            if not pin.exists():
+                build_loaders(pin)
+            for k in range(15):
+                pk = km.Circuit.from_file(str(pin / f"angle_k_{k}.kmb")).operation_statistics().num_toffoli_like
+                if a.words != "loaders" or pk >= st[k]["toffoli"]:
+                    st[k]["used"] = "compiled"
+                else:
+                    (dd / f"angle_k_{k}.kmb").write_bytes((pin / f"angle_k_{k}.kmb").read_bytes())
+                    st[k]["used"] = f"pinned ({pk} < {st[k]['toffoli']})"
+        loader_report = {k: {kk: v for kk, v in d.items() if kk != "tried"} for k, d in st.items()}
     words, brot, tof = recover_words(dd, N + R * B, N - 1)
     log(f"words recovered from the loaders: {words.shape} brot {brot} toffoli/pass {tof}")
+    if a.loaders != "pinned":
+        assert np.array_equal(words, src_words), "compiled loaders do not load the source words"
     shifts = load_fixed_shifts()
     u = reconstruct_u_vectors(words / (1 << (brot - 1)), edges)
     u = u / np.linalg.norm(u, axis=1, keepdims=True)
@@ -202,8 +238,16 @@ def main():
     params = dict(U=U, W=np.asarray(start["W"], np.float64), H2_I=np.asarray(start["H2_I"], np.float64),
                   H1_I=shifts["H1_I"], Hsym_lower=shifts["Hsym_lower"], tree_edges=edges)
     inputs = load_inputs(params)
-    lam, w, h = compute_weights(inputs, words, edges, brot, params["W"], params["H2_I"], T["lambda_target"],
-                                a.rounds, a.inner, a.sweeps, a.max_minutes, a.min_gain)
+    if a.reuse_weights is not None:
+        prev = dict(np.load(a.reuse_weights, allow_pickle=False))
+        assert np.array_equal(np.asarray(prev["angle_words"]), words), "--reuse-weights: different words"
+        w, h = np.asarray(prev["W"], np.float64), np.asarray(prev["H2_I"], np.float64)
+        from gen_chem.model import official
+        lam = official(inputs, words, edges, brot, w, h)["lambda_eff"]
+        log(f"weights reused from {a.reuse_weights}: lambda_eff {lam:.12f}")
+    else:
+        lam, w, h = compute_weights(inputs, words, edges, brot, params["W"], params["H2_I"], T["lambda_target"],
+                                    a.rounds, a.inner, a.sweeps, a.max_minutes, a.min_gain)
     params.update(W=np.ascontiguousarray(w, np.float64), H2_I=np.ascontiguousarray(h, np.float64),
                   angle_words=words)
     write_npz(dd / "submission.npz", params)
@@ -214,7 +258,8 @@ def main():
         if not p.exists():
             p.symlink_to(os.path.relpath((P30 / t).resolve(), out_pf))
     rep = dict(target=a.target, lambda_eff_fast=lam, npz_sha256=sha(dd / "submission.npz"),
-               loaders={k: sha(dd / f"angle_k_{k}.kmb") for k in range(15)})
+               loaders={k: sha(dd / f"angle_k_{k}.kmb") for k in range(15)}, loader_mode=a.loaders,
+               words=a.words, toffoli_per_pass=tof / 2, compiled=loader_report)
     if not a.no_verify:
         r = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "tools" / "local_cv.py"), str(out_pf),
                             "--tasks", "dfthcsos", "--tag", "gen_chem"], capture_output=True, text=True)

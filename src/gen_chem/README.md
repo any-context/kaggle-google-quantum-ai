@@ -44,9 +44,50 @@ spends the error slack; per-pool gauge with exact Givens L1 sweeps), arsen123 (e
 manwithacat (refit alternated with the gauge), ThemBones / danishlynxthembones (table, words, loaders, set),
 the hosts' verifier (closed form).
 
+## Own loader compiler (`loader_compile.py`, `gf2.py`, 2026-11-21)
+
+    .venv/bin/python src/gen_chem/build.py --target p30 --loaders compile --out build/gen/gen-chem-loaders/out \
+        --reuse-weights build/gen/gen-chem/out/pf/dfthcsos/submission.npz
+    (cd src && ../.venv/bin/python -m gen_chem.loader_compile <npz with angle_words> <out dir>)   # loaders only
+    .venv/bin/python src/gen_chem/tests/test_loader_compile.py
+
+`--loaders compile` writes all 15 `angle_k_*.kmb` from the word table with our compiler; `--loaders hybrid` keeps,
+per loader, the pinned circuit when it has fewer Toffolis; `--words tb` takes the ThemBones set's `angle_words`
+instead of the words recovered from the pinned loaders. Deterministic (fixed seeds, recorded in `report.json`).
+
+How a loader is compiled (address a = l + 16 h, 4 low bits, 7 high bits; full description in the module
+docstring):
+- output kernel: c with c . f_k = 0 everywhere. One pivot bit per kernel vector is not loaded; it holds c . z during
+  the circuit and is completed by CX at the end. When c . z depends on l only (the set's bit5 xor bit6 helpers:
+  x0x1, x0x2, x1x2, x0x3, x1x3) it is a free low form ("wire").
+- caches with measurement uncompute: the full 16-dim low-function space (6 ANDs with the wires, 11 for k0) and
+  the full high-function space on h <= 76 (69 standard monomials).
+- mixed tensor T = sum_i y_i(l) (x) G_i(h) over a low basis chosen by matroid greedy (smallest slice ranks),
+  outputs projected to the mixed output span D. Coordinates are cut into blocks; features = rank-one y (x) e in the
+  block's relation-perp space (all per-slice relations + r seeded extra relations, or all relations); two features
+  with the same e share one Toffoli, CCX(u1 + s2, u2 + s1 -> e). The residual is low-only + high-only per output,
+  checked exactly on all 1219 addresses, and written with CX.
+- per loader the cheapest of `DEFAULT_OPTIONS` (slices, 3-blocks with all relations, 4-blocks with r = 11..15,
+  5-blocks r = 10) is kept.
+
+Measured (P30 words): see `build/gen/gen-chem-loaders/NOTES.md` (per-loader table). The compiled family is correct
+(official simulator, both passes) but costs more Toffolis than the pinned public loaders (ThemBones' relation /
+matroid-parity search engine, 20 cores x 3 h per table); see the notes for the gap per loader.
+
+Own weight start (`init_weights.py`: Gram least squares + PSD truncation): far from feasible (err1 41, err2 0.09,
+lambda 1394) and the AL refit does not recover from it, so the fit still starts from the ThemBones weights.
+
+Credits for the loader ideas (descriptions only, no code or data read by the compiler; all Apache-2.0):
+marculera ("plans priced by matroid parity", notebook text), maoxin123 (block/relation yardstick), ThemBones /
+danishlynxthembones (`chem_own_engine.py` docstring: cells, relations, features, pairing), almondlabs (recompiled
+loaders as a reference count). The bit5 xor bit6 helper structure is read from the words themselves.
+
 ## Open
 
-- **Loaders are not compiled from the words.** The ThemBones loaders come from randomized loader searches whose
+- **The compiled loaders are not yet as cheap as the pinned ones** (see the notes). Next step: a relation engine
+  that keeps adding relations while an exact (matroid-parity) pairing stays perfect, instead of random relations
+  with greedy pairing.
+- **Loaders are not compiled from the words** (pinned mode, still the default). The ThemBones loaders come from randomized loader searches whose
   seeds are not on file (their README: "Not rebuilt"); almondlabs ships its 3 recompiled loaders as data and no
   compile code. A loader = AND products of address forms + a GF(2) output layer; a compile-from-words for a
   fixed product plan (re-solve the output layer from the words) would make the word-dependent part ours, the

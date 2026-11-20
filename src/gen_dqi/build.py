@@ -3,6 +3,8 @@
     cd src && ../.venv/bin/python -m gen_dqi.build --out X.kmb [--base tb901] [--source ticket|chain]
         [--pass measure_first ...] [--no-pass] [--reroll LABEL | --no-reroll] [--report X.json]
     ../.venv/bin/python -m gen_dqi.build --inventory        # the ThemBones chain's inputs, present / missing
+    ../.venv/bin/python -m gen_dqi.build --base syed --out X.kmb [--work DIR] [--stage raw|retained]
+        [--pass leaf19 --pass measure_first ...]          # prize-eligible route: everything built from source
 
 --base     tb901: ThemBones DQI Q901 (base_tb901). --source ticket (default): file A from the published ticket by
            our own strip (2c043a9a); --source chain: the team's generator chain (blocked: machine-only inputs, see
@@ -10,6 +12,8 @@
 --pass     own passes on file A, in order (default: measure_first = P30's rewrite).
 --reroll   re-roll label appended last as INFO_TAG 'reroll:<label>' (default r46zd20Aa = the gift ticket; with the
            default pass this reproduces P30's dqi 52ba9691 byte for byte). --no-reroll writes file A + passes.
+--base     syed: Syed Asad Ali v12 DQI built from source (base_syed: Syed build.sh -> 7cbe8ecf, then ThemBones
+           exact retained products -> d19eebb3), then our passes (default leaf19, measure_first). No re-roll.
 Output: binary kmb (own writer, same bytes as kickmix's format v2). Prints sha256 / md5 and static counts.
 """
 from __future__ import annotations
@@ -24,7 +28,7 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = 'gen_dqi'
 
-from . import base_tb901, kmb as K, ticket as T  # noqa: E402
+from . import base_syed, base_tb901, kmb as K, ticket as T  # noqa: E402
 from .passes import PASSES  # noqa: E402
 
 P30_DQI = dict(sha256='52ba96918ad30d74024d8c11ca948e9d63c9ec764787de6c1c3fdfa12a13d595',
@@ -34,7 +38,9 @@ P30_DQI = dict(sha256='52ba96918ad30d74024d8c11ca948e9d63c9ec764787de6c1c3fdfa12
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out')
-    ap.add_argument('--base', default='tb901', choices=['tb901'])
+    ap.add_argument('--base', default='tb901', choices=['tb901', 'syed'])
+    ap.add_argument('--work', default=str(base_syed.REPO / 'build/gen/gen-dqi-syed/stages'))
+    ap.add_argument('--stage', default='retained', choices=['raw', 'retained'])
     ap.add_argument('--source', default='ticket', choices=['ticket', 'chain'])
     ap.add_argument('--ticket', default=str(base_tb901.TICKET))
     ap.add_argument('--pass', dest='passes', action='append', choices=sorted(PASSES))
@@ -54,9 +60,17 @@ def main(argv=None):
     if not a.out:
         ap.error('--out is required')
     t0 = time.time()
-    k, info = base_tb901.build(source=a.source, ticket_path=a.ticket)
+    if a.base == 'syed':
+        src = base_syed.build(Path(a.work), stage=a.stage)
+        k = K.read(str(src))
+        info = dict(base='syed', stage=a.stage, source=str(src), source_sha256=base_syed.sha256(src))
+        default_passes = ['leaf19', 'measure_first']
+        a.no_reroll = True if a.reroll == base_tb901.TICKET_LABEL else a.no_reroll
+    else:
+        k, info = base_tb901.build(source=a.source, ticket_path=a.ticket)
+        default_passes = ['measure_first']
     info['steps'] = []
-    passes = [] if a.no_pass else (a.passes or ['measure_first'])
+    passes = [] if a.no_pass else (a.passes or default_passes)
     for name in passes:
         t1 = time.time()
         before = k.static_counts()
@@ -71,7 +85,7 @@ def main(argv=None):
     hashes = K.write(k, a.out)
     info.update(out=a.out, **hashes, static=k.static_counts(), seconds=round(time.time() - t0, 1))
     tag = ''
-    if not a.no_reroll and a.reroll == base_tb901.TICKET_LABEL and passes == ['measure_first']:
+    if a.base == 'tb901' and not a.no_reroll and a.reroll == base_tb901.TICKET_LABEL and passes == ['measure_first']:
         tag = '  == P30 dqi 52ba9691' if hashes == P30_DQI else '  != P30 dqi (expected 52ba9691)'
     print(f'wrote {a.out}: sha256 {hashes["sha256"]} md5 {hashes["md5"]}{tag}  ({info["seconds"]} s)')
     print('static', info['static'])
