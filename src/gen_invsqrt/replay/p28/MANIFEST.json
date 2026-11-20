@@ -1,0 +1,195 @@
+{
+ "source_kmb": "build/sub/P28/pf/invsqrt.kmb",
+ "source_sha256": "5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910",
+ "source_lines": 20586,
+ "bounds_file": "build/gen/recon/synthesis/chain_stages.json",
+ "snaps": [
+  {
+   "from": 15350,
+   "to": 15327
+  }
+ ],
+ "license": "Apache-2.0 (see LICENSE, NOTICE)",
+ "blocks": [
+  {
+   "stage": "prelude",
+   "file": "00_prelude.txt",
+   "lines": [
+    1,
+    24
+   ],
+   "ops": 23,
+   "sha256": "f10f499823baf59860dde3d1e16001cee7c077624650bcdcdc44d9712f920e29"
+  },
+  {
+   "stage": "norm",
+   "file": "01_norm.txt",
+   "lines": [
+    24,
+    428
+   ],
+   "ops": 404,
+   "sha256": "d1c85750ffaf7313ac51f552891dc1d1c15443f6f98809cb023e3ba1e41f887d"
+  },
+  {
+   "stage": "root",
+   "file": "02_root.txt",
+   "lines": [
+    428,
+    1401
+   ],
+   "ops": 973,
+   "sha256": "b873431f5b02b431407f33918adf39e952bf8dbf26328301ec0680713b47e445"
+  },
+  {
+   "stage": "table1",
+   "file": "03_table1.txt",
+   "lines": [
+    1401,
+    2994
+   ],
+   "ops": 1593,
+   "sha256": "2ebcbc031aae1ea39fb2461f1c1e5708b6cb55e8e945f1d45ac9b95cbd39f159"
+  },
+  {
+   "stage": "coef1",
+   "file": "04_coef1.txt",
+   "lines": [
+    2994,
+    2994
+   ],
+   "ops": 0,
+   "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+   "stage": "meta1+seed",
+   "file": "05_meta1_seed.txt",
+   "lines": [
+    2994,
+    3110
+   ],
+   "ops": 116,
+   "sha256": "439ef2e5bf525455364b96830b0d1086c636b3e863cc94b7c3814d4c2e5bfd49"
+  },
+  {
+   "stage": "product15",
+   "file": "06_product15.txt",
+   "lines": [
+    3110,
+    4042
+   ],
+   "ops": 932,
+   "sha256": "0efc06eb9b05cfcade34b5bb69d8ddab7939a59a40a4bfe784c0aed195bda976"
+  },
+  {
+   "stage": "div_pre_phase",
+   "file": "07_div_pre_phase.txt",
+   "lines": [
+    4042,
+    6786
+   ],
+   "ops": 2744,
+   "sha256": "04a5158ea41d55f24c728c0ec2af6cc0ae7511142afe14a68e290da36244faf8"
+  },
+  {
+   "stage": "div_phase",
+   "file": "08_div_phase.txt",
+   "lines": [
+    6786,
+    7248
+   ],
+   "ops": 462,
+   "sha256": "215a1f683275d2b9eb2657a57d933f79f75a6b178da80d39038a7b0f2eb0115f"
+  },
+  {
+   "stage": "div_post_phase",
+   "file": "09_div_post_phase.txt",
+   "lines": [
+    7248,
+    13280
+   ],
+   "ops": 6032,
+   "sha256": "eb3d4fe1d6e06452b5021c5f23affc2ccf6f83b41c115670bffaeb10479aee41"
+  },
+  {
+   "stage": "table2",
+   "file": "10_table2.txt",
+   "lines": [
+    13280,
+    14666
+   ],
+   "ops": 1386,
+   "sha256": "c329979f4b3e7ca4ae469dcbf0b91524567dce03e483abe8f540bf5db4397bdf"
+  },
+  {
+   "stage": "coef2",
+   "file": "11_coef2.txt",
+   "lines": [
+    14666,
+    15327
+   ],
+   "ops": 661,
+   "sha256": "c57930cf7163b6818f3a6f8c3275d254e29dbbee67c206ce298ee43261d131ac"
+  },
+  {
+   "stage": "invproduct",
+   "file": "12_invproduct.txt",
+   "lines": [
+    15327,
+    17312
+   ],
+   "ops": 1985,
+   "sha256": "2bf4663e9bd5447814fd9ef9620c97c66fa695a33298c61c95cafe747451a71e"
+  },
+  {
+   "stage": "restore_coef_A",
+   "file": "13_restore_coef_a.txt",
+   "lines": [
+    17312,
+    17814
+   ],
+   "ops": 502,
+   "sha256": "3cf24f5ab3d4d6ef003308ede20f5ba6564952d4391c84eeec2c1d3e00ae549b"
+  },
+  {
+   "stage": "raw_root_paidR",
+   "file": "14_raw_root_paidr.txt",
+   "lines": [
+    17814,
+    18120
+   ],
+   "ops": 306,
+   "sha256": "82e30cddcea12c6f1557a8b7237bc24c74e07472a300a05ba97ed8ecbdc92a43"
+  },
+  {
+   "stage": "phase_debt",
+   "file": "15_phase_debt.txt",
+   "lines": [
+    18120,
+    19308
+   ],
+   "ops": 1188,
+   "sha256": "c6c39c28ab8baaf9d31afff0e711fd136dbdb2c3b8adfe14aa818c5032e15a5d"
+  },
+  {
+   "stage": "root_inv",
+   "file": "16_root_inv.txt",
+   "lines": [
+    19308,
+    20322
+   ],
+   "ops": 1014,
+   "sha256": "75abf21da8ccda688bbb5e64c7432fe99d642f036e8e051f7bf7ac314ddb525d"
+  },
+  {
+   "stage": "norm_inv",
+   "file": "17_norm_inv.txt",
+   "lines": [
+    20322,
+    20587
+   ],
+   "ops": 265,
+   "sha256": "3ac838a0d0b802ec9bd9ab09db1bd45199ab0c7fd096703c01857d9e9720a40b"
+  }
+ ]
+}

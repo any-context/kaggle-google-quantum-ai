@@ -1,0 +1,125 @@
+"""One-command invsqrt build.
+
+    cd src && ../.venv/bin/python -m gen_invsqrt.build --out X.kmb [--stage NAME=gen|replay ...] [--base p28|k6]
+        [--pass NAME[:stage,stage]] [--kmx X.kmx] [--report X.json]
+
+--stage   per-stage emission mode; NAME may be `all`.  Later flags override earlier ones
+          (`--stage all=replay --stage root=gen`).  Default per stage: `gen` if the stage module has
+          GENERATED = True, else `replay`.
+--base    p28 (default): stage-wise assembly on the 44Q P28 layout.
+          k6: the 46Q ahoirg K6 circuit from base_k6.build_k6 (WP1, Syed v12 + ahoirg fork); no stage modes.
+--pass    run a registered pass (gen_invsqrt.passes) on the listed stages (stage scope) or the whole circuit.
+The output is always written as binary kmb through kickmix.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+if __package__ in (None, ''):  # allow `python src/gen_invsqrt/build.py`
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = 'gen_invsqrt'
+
+from . import replay, passes
+from .kmx import write_kmb, write_kmx
+from .layout import Layout, Params
+from .stages import STAGE_NAMES, module, resolve
+
+P28_SHA = '5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910'
+
+
+@dataclass
+class Ctx:
+    layout: Layout
+    replay_base: str = 'p28'
+    stage: str | None = None
+    log: list = field(default_factory=list)
+
+
+def parse_modes(specs: list[str]) -> dict[str, str]:
+    modes = {s: ('gen' if getattr(module(s), 'GENERATED', False) else 'replay') for s in STAGE_NAMES}
+    for spec in specs or []:
+        name, _, mode = spec.partition('=')
+        if mode not in ('gen', 'replay'):
+            raise SystemExit(f'--stage {spec}: mode must be gen or replay')
+        targets = STAGE_NAMES if name == 'all' else [resolve(name)]
+        for t in targets:
+            modes[t] = mode
+    return modes
+
+
+def parse_passes(specs: list[str]):
+    out = []
+    for spec in specs or []:
+        name, _, st = spec.partition(':')
+        p = passes.get(name)
+        stages = [resolve(s) for s in st.split(',')] if st else None
+        out.append((p, stages))
+    return out
+
+
+def assemble(modes: dict[str, str], ctx: Ctx, pass_list=()) -> tuple[list[str], list[dict]]:
+    lines, info = [], []
+    for s in STAGE_NAMES:
+        ctx.stage = s
+        blk = module(s).generate(ctx) if modes[s] == 'gen' else replay.block(s, ctx.replay_base)
+        for p, stages in pass_list:
+            if p.scope == 'stage' and (stages is None or s in stages):
+                blk = p.fn(blk, ctx)
+        info.append({'stage': s, 'mode': modes[s], 'generated': bool(getattr(module(s), 'GENERATED', False)),
+                     'start': len(lines) + 1, 'ops': len(blk)})
+        lines.extend(blk)
+    ctx.stage = None
+    for p, _ in pass_list:
+        if p.scope == 'circuit':
+            lines = p.fn(lines, ctx)
+    return lines, info
+
+
+def build_k6(out: Path) -> str:
+    try:
+        from .base_k6 import build_k6 as _k6  # written by WP1
+    except ImportError as e:
+        raise SystemExit(f'--base k6 needs gen_invsqrt/base_k6.py (WP1): {e}')
+    r = _k6(out)
+    if isinstance(r, list):  # kmx lines
+        return write_kmb(r, out)
+    from .kmx import sha256
+    return sha256(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--stage', action='append', default=[])
+    ap.add_argument('--base', choices=('p28', 'k6'), default='p28')
+    ap.add_argument('--pass', dest='passes', action='append', default=[])
+    ap.add_argument('--kmx', help='also write the kmx text here')
+    ap.add_argument('--report', help='write a JSON build report here')
+    a = ap.parse_args(argv)
+    out = Path(a.out)
+    if a.base == 'k6':
+        if a.stage:
+            raise SystemExit('--stage is only supported with --base p28')
+        sha = build_k6(out)
+        print(f'k6 -> {out} sha256 {sha}')
+        return
+    ctx = Ctx(layout=Layout(Params()))
+    modes = parse_modes(a.stage)
+    lines, info = assemble(modes, ctx, parse_passes(a.passes))
+    sha = write_kmb(lines, out)
+    if a.kmx:
+        write_kmx(lines, a.kmx)
+    n_rep = sum(1 for i in info if i['mode'] == 'replay' or not i['generated'])
+    print(f'wrote {out}  lines {len(lines)}  sha256 {sha}' + ('  (== P28)' if sha == P28_SHA else ''))
+    print(f'stages: {len(info)}; replay-equivalent (replay mode or GENERATED=False): {n_rep}')
+    if a.report:
+        Path(a.report).write_text(json.dumps({'out': str(out), 'sha256': sha, 'identical_to_p28': sha == P28_SHA,
+                                              'stages': info}, indent=1) + '\n')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,7 @@
+# gen_invsqrt replay block (data, not code).
+# Source: P28 invsqrt.kmb sha256 5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910
+#   = maoxin123 public acc7b9c8 (Kaggle dataset qcc-28-23 v6, Apache-2.0; lineage Syed Asad Ali v12
+#     -> ahoirg K6 fork -> maoxin123 a4d46b17/f2cdab0b/...; all Apache-2.0, see LICENSE here)
+#   + own final-tail port (P28 kmx lines 20524-20575, norm_inv stage).
+# Modified by cutting into stage blocks (gen_invsqrt/replay/cut.py). Licensed under Apache-2.0.
+# stage coef1  source kmx lines [2994, 2994)  ops 0

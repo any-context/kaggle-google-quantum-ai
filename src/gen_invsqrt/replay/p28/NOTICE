@@ -1,0 +1,13 @@
+gen_invsqrt replay data (replay/p28/*.txt)
+
+These stage blocks are cut, unmodified in content, from the P28 invsqrt circuit
+(build/sub/P28/pf/invsqrt.kmb, sha256 5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910).
+
+That circuit is the public invsqrt circuit acc7b9c8 by maoxin123 (Kaggle dataset "qcc-28-23", v6,
+Apache License 2.0), plus our own final-tail port (norm_inv stage, P28 kmx lines 20524-20575).
+Its lineage, all Apache-2.0: Syed Asad Ali (invsqrt builder v12) -> ahoirg (K6 64-row table fork)
+-> maoxin123 (a4d46b17, f2cdab0b 44Q reschedule, 0af21cb8, 563d0583, 864f81cd, d0227f3c, ecf908fe, acc7b9c8);
+angle refits credited by maoxin123 to manvenderraparia.
+
+Modifications: split into 18 stage blocks with a provenance comment header (gen_invsqrt/replay/cut.py).
+Licensed under the Apache License, Version 2.0 (see LICENSE in this directory).

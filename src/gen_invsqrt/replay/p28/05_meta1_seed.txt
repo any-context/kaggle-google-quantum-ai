@@ -1,0 +1,123 @@
+# gen_invsqrt replay block (data, not code).
+# Source: P28 invsqrt.kmb sha256 5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910
+#   = maoxin123 public acc7b9c8 (Kaggle dataset qcc-28-23 v6, Apache-2.0; lineage Syed Asad Ali v12
+#     -> ahoirg K6 fork -> maoxin123 a4d46b17/f2cdab0b/...; all Apache-2.0, see LICENSE here)
+#   + own final-tail port (P28 kmx lines 20524-20575, norm_inv stage).
+# Modified by cutting into stage blocks (gen_invsqrt/replay/cut.py). Licensed under Apache-2.0.
+# stage meta1+seed  source kmx lines [2994, 3110)  ops 116
+HMR q43 b47
+HMR q40 b48
+CX q12 q10
+CX q12 q11
+CX q12 q13
+CCX q10 q11 q42
+CX q42 q13
+CX q11 q10
+X q40
+X q43
+X q39
+X q10
+CX q10 q40
+CX q10 q43
+CX q31 q29
+CX q31 q40
+CCX q29 q40 q38
+CX q31 q38
+CX q31 q29
+CX q29 q40
+CX q38 q26
+CX q38 q43
+CX q38 q39
+CCX q26 q43 q39
+CX q38 q26
+CX q26 q43
+HMR q38 b49
+CX q10 q40
+CX q10 q43
+X q10
+X q38
+CX q10 q38
+X q11
+CX q11 q40
+CX q11 q43
+CX q11 q39
+CX q33 q31
+CX q33 q40
+CCX q31 q40 q37
+CX q33 q37
+CX q33 q31
+CX q31 q40
+CX q37 q29
+CX q37 q43
+CCX q29 q43 q27
+CX q37 q27
+CX q37 q29
+CX q29 q43
+HMR q37 b50
+CX q27 q26
+CX q27 q39
+CX q27 q38
+CCX q26 q39 q38
+CX q27 q26
+CX q26 q39
+HMR q27 b51
+CX q11 q40
+CX q11 q43
+CX q11 q39
+X q11
+X q27
+CX q11 q27
+X q13
+CX q13 q40
+CX q13 q43
+CX q13 q39
+CX q13 q38
+CX q35 q33
+CX q35 q40
+CCX q33 q40 q37
+CX q35 q37
+CX q35 q33
+CX q33 q40
+CX q37 q31
+CX q37 q43
+CCX q31 q43 q41
+CX q37 q41
+CX q37 q31
+CX q31 q43
+HMR q37 b52
+CX q41 q29
+CX q41 q39
+CCX q29 q39 q37
+CX q41 q37
+CX q41 q29
+CX q29 q39
+HMR q41 b53
+CX q37 q26
+CX q37 q38
+CX q37 q27
+CCX q26 q38 q27
+CX q37 q26
+CX q26 q38
+HMR q37 b54
+CX q13 q40
+CX q13 q43
+CX q13 q39
+CX q13 q38
+X q13
+X q37
+CX q13 q37
+CX q11 q10
+CX q42 q13
+HMR q42 b369
+CZ q10 q11 if b369
+CX q12 q13
+CX q12 q11
+CX q12 q10
+X q9
+CX q0 q40
+CX q0 q43
+CX q0 q39
+CX q0 q38
+CX q0 q27
+CX q28 q35
+CX q28 q40

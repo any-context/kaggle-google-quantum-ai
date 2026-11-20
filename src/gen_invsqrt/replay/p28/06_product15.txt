@@ -1,0 +1,939 @@
+# gen_invsqrt replay block (data, not code).
+# Source: P28 invsqrt.kmb sha256 5d8260a24cc7056cec2ba9b9e20830609faa107ef69d0c347ea815db228e5910
+#   = maoxin123 public acc7b9c8 (Kaggle dataset qcc-28-23 v6, Apache-2.0; lineage Syed Asad Ali v12
+#     -> ahoirg K6 fork -> maoxin123 a4d46b17/f2cdab0b/...; all Apache-2.0, see LICENSE here)
+#   + own final-tail port (P28 kmx lines 20524-20575, norm_inv stage).
+# Modified by cutting into stage blocks (gen_invsqrt/replay/cut.py). Licensed under Apache-2.0.
+# stage product15  source kmx lines [3110, 4042)  ops 932
+CCX q35 q40 q41
+CX q28 q41
+CX q28 q35
+CX q35 q40
+CX q41 q33
+CX q41 q43
+CCX q33 q43 q42
+CX q41 q42
+CX q41 q33
+CX q33 q43
+HMR q41 b55
+CX q42 q31
+CX q42 q39
+CCX q31 q39 q41
+CX q42 q41
+CX q42 q31
+CX q31 q39
+HMR q42 b56
+CX q41 q29
+CX q41 q38
+CCX q29 q38 q42
+CX q41 q42
+CX q41 q29
+CX q29 q38
+HMR q41 b57
+CX q42 q26
+CX q42 q27
+CX q42 q37
+CCX q26 q27 q37
+CX q42 q26
+CX q26 q27
+HMR q42 b58
+CX q0 q40
+CX q0 q43
+CX q0 q39
+CX q0 q38
+CX q0 q27
+CX q1 q40
+CX q1 q43
+CX q1 q39
+CX q1 q38
+CX q1 q27
+CX q1 q37
+CX q1 q0
+CX q32 q30
+CX q28 q1
+X q1
+CCX q30 q1 q42
+CX q28 q1
+CX q32 q42
+CX q42 q28
+CX q42 q40
+CCX q28 q40 q41
+CX q42 q41
+CX q42 q28
+CX q28 q40
+CX q32 q42
+CX q28 q1
+HMR q42 b1
+CZ q30 q1 if b1
+X q1
+CX q28 q1
+CX q32 q30
+CX q41 q35
+CX q41 q43
+CCX q35 q43 q42
+CX q41 q42
+CX q41 q35
+CX q35 q43
+HMR q41 b59
+CX q42 q33
+CX q42 q39
+CCX q33 q39 q41
+CX q42 q41
+CX q42 q33
+CX q33 q39
+HMR q42 b60
+CX q41 q31
+CX q41 q38
+CCX q31 q38 q42
+CX q41 q42
+CX q41 q31
+CX q31 q38
+HMR q41 b61
+CX q42 q29
+CX q42 q27
+CCX q29 q27 q41
+CX q42 q41
+CX q42 q29
+CX q29 q27
+HMR q42 b62
+CX q41 q26
+CX q41 q37
+CX q41 q0
+CCX q26 q37 q0
+CX q41 q26
+CX q26 q37
+HMR q41 b63
+CX q1 q40
+CX q1 q43
+CX q1 q39
+CX q1 q38
+CX q1 q27
+CX q1 q37
+CX q1 q0
+CX q2 q40
+CX q2 q43
+CX q2 q39
+CX q2 q38
+CX q2 q27
+CX q2 q37
+CX q2 q0
+CX q2 q1
+CX q30 q36
+CX q28 q2
+X q2
+CCX q36 q2 q41
+CX q30 q41
+CX q41 q32
+CX q41 q40
+CCX q32 q40 q42
+CX q41 q42
+CX q41 q32
+CX q32 q40
+CX q30 q41
+HMR q41 b1
+CZ q36 q2 if b1
+X q2
+CX q28 q2
+CX q30 q36
+CX q42 q28
+CX q42 q43
+CCX q28 q43 q41
+CX q42 q41
+CX q42 q28
+CX q28 q43
+HMR q42 b64
+CX q41 q35
+CX q41 q39
+CCX q35 q39 q42
+CX q41 q42
+CX q41 q35
+CX q35 q39
+HMR q41 b65
+CX q42 q33
+CX q42 q38
+CCX q33 q38 q41
+CX q42 q41
+CX q42 q33
+CX q33 q38
+HMR q42 b66
+CX q41 q31
+CX q41 q27
+CCX q31 q27 q42
+CX q41 q42
+CX q41 q31
+CX q31 q27
+HMR q41 b67
+CX q42 q29
+CX q42 q37
+CCX q29 q37 q41
+CX q42 q41
+CX q42 q29
+CX q29 q37
+HMR q42 b68
+CX q41 q26
+CX q41 q0
+CX q41 q1
+CCX q26 q0 q1
+CX q41 q26
+CX q26 q0
+HMR q41 b69
+CX q2 q40
+CX q2 q43
+CX q2 q39
+CX q2 q38
+CX q2 q27
+CX q2 q37
+CX q2 q0
+CX q2 q1
+CX q3 q40
+CX q3 q43
+CX q3 q39
+CX q3 q38
+CX q3 q27
+CX q3 q37
+CX q3 q0
+CX q3 q1
+CX q3 q2
+CX q36 q34
+CX q28 q3
+X q3
+CCX q34 q3 q41
+CX q36 q41
+CX q41 q30
+CX q41 q40
+CCX q30 q40 q42
+CX q41 q42
+CX q41 q30
+CX q30 q40
+CX q36 q41
+HMR q41 b1
+CZ q34 q3 if b1
+X q3
+CX q28 q3
+CX q36 q34
+CX q42 q32
+CX q42 q43
+CCX q32 q43 q41
+CX q42 q41
+CX q42 q32
+CX q32 q43
+HMR q42 b70
+CX q41 q28
+CX q41 q39
+CCX q28 q39 q42
+CX q41 q42
+CX q41 q28
+CX q28 q39
+HMR q41 b71
+CX q42 q35
+CX q42 q38
+CCX q35 q38 q41
+CX q42 q41
+CX q42 q35
+CX q35 q38
+HMR q42 b72
+CX q41 q33
+CX q41 q27
+CCX q33 q27 q42
+CX q41 q42
+CX q41 q33
+CX q33 q27
+HMR q41 b73
+CX q42 q31
+CX q42 q37
+CCX q31 q37 q41
+CX q42 q41
+CX q42 q31
+CX q31 q37
+HMR q42 b74
+CX q41 q29
+CX q41 q0
+CCX q29 q0 q42
+CX q41 q42
+CX q41 q29
+CX q29 q0
+HMR q41 b75
+CX q42 q26
+CX q42 q1
+CX q42 q2
+CCX q26 q1 q2
+CX q42 q26
+CX q26 q1
+HMR q42 b76
+CX q3 q40
+CX q3 q43
+CX q3 q39
+CX q3 q38
+CX q3 q27
+CX q3 q37
+CX q3 q0
+CX q3 q1
+CX q3 q2
+CX q4 q40
+CX q4 q43
+CX q4 q39
+CX q4 q38
+CX q4 q27
+CX q4 q37
+CX q4 q0
+CX q4 q1
+CX q4 q2
+CX q4 q3
+CX q34 q21
+CX q28 q4
+X q4
+CCX q21 q4 q42
+CX q34 q42
+CX q42 q36
+CX q42 q40
+CCX q36 q40 q41
+CX q42 q41
+CX q42 q36
+CX q36 q40
+CX q34 q42
+HMR q42 b1
+CZ q21 q4 if b1
+X q4
+CX q28 q4
+CX q34 q21
+CX q41 q30
+CX q41 q43
+CCX q30 q43 q42
+CX q41 q42
+CX q41 q30
+CX q30 q43
+HMR q41 b77
+CX q42 q32
+CX q42 q39
+CCX q32 q39 q41
+CX q42 q41
+CX q42 q32
+CX q32 q39
+HMR q42 b78
+CX q41 q28
+CX q41 q38
+CCX q28 q38 q42
+CX q41 q42
+CX q41 q28
+CX q28 q38
+HMR q41 b79
+CX q42 q35
+CX q42 q27
+CCX q35 q27 q41
+CX q42 q41
+CX q42 q35
+CX q35 q27
+HMR q42 b80
+CX q41 q33
+CX q41 q37
+CCX q33 q37 q42
+CX q41 q42
+CX q41 q33
+CX q33 q37
+HMR q41 b81
+CX q42 q31
+CX q42 q0
+CCX q31 q0 q41
+CX q42 q41
+CX q42 q31
+CX q31 q0
+HMR q42 b82
+CX q41 q29
+CX q41 q1
+CCX q29 q1 q42
+CX q41 q42
+CX q41 q29
+CX q29 q1
+HMR q41 b83
+CX q42 q26
+CX q42 q2
+CX q42 q3
+CCX q26 q2 q3
+CX q42 q26
+CX q26 q2
+HMR q42 b84
+CX q4 q40
+CX q4 q43
+CX q4 q39
+CX q4 q38
+CX q4 q27
+CX q4 q37
+CX q4 q0
+CX q4 q1
+CX q4 q2
+CX q4 q3
+CX q5 q40
+CX q5 q43
+CX q5 q39
+CX q5 q38
+CX q5 q27
+CX q5 q37
+CX q5 q0
+CX q5 q1
+CX q5 q2
+CX q5 q3
+CX q5 q4
+CX q21 q20
+CX q28 q5
+X q5
+CCX q20 q5 q42
+CX q21 q42
+CX q42 q34
+CX q42 q40
+CCX q34 q40 q41
+CX q42 q41
+CX q42 q34
+CX q34 q40
+CX q21 q42
+HMR q42 b1
+CZ q20 q5 if b1
+X q5
+CX q28 q5
+CX q21 q20
+CX q41 q36
+CX q41 q43
+CCX q36 q43 q42
+CX q41 q42
+CX q41 q36
+CX q36 q43
+HMR q41 b85
+CX q42 q30
+CX q42 q39
+CCX q30 q39 q41
+CX q42 q41
+CX q42 q30
+CX q30 q39
+HMR q42 b86
+CX q41 q32
+CX q41 q38
+CCX q32 q38 q42
+CX q41 q42
+CX q41 q32
+CX q32 q38
+HMR q41 b87
+CX q42 q28
+CX q42 q27
+CCX q28 q27 q41
+CX q42 q41
+CX q42 q28
+CX q28 q27
+HMR q42 b88
+CX q41 q35
+CX q41 q37
+CCX q35 q37 q42
+CX q41 q42
+CX q41 q35
+CX q35 q37
+HMR q41 b89
+CX q42 q33
+CX q42 q0
+CCX q33 q0 q41
+CX q42 q41
+CX q42 q33
+CX q33 q0
+HMR q42 b90
+CX q41 q31
+CX q41 q1
+CCX q31 q1 q42
+CX q41 q42
+CX q41 q31
+CX q31 q1
+HMR q41 b91
+CX q42 q29
+CX q42 q2
+CCX q29 q2 q41
+CX q42 q41
+CX q42 q29
+CX q29 q2
+HMR q42 b92
+CX q41 q26
+CX q41 q3
+CX q41 q4
+CCX q26 q3 q4
+CX q41 q26
+CX q26 q3
+HMR q41 b93
+CX q5 q40
+CX q5 q43
+CX q5 q39
+CX q5 q38
+CX q5 q27
+CX q5 q37
+CX q5 q0
+CX q5 q1
+CX q5 q2
+CX q5 q3
+CX q5 q4
+CX q6 q40
+CX q6 q43
+CX q6 q39
+CX q6 q38
+CX q6 q27
+CX q6 q37
+CX q6 q0
+CX q6 q1
+CX q6 q2
+CX q6 q3
+CX q6 q4
+CX q6 q5
+CX q20 q19
+CX q28 q6
+X q6
+CCX q19 q6 q41
+CX q20 q41
+CX q41 q21
+CX q41 q40
+CCX q21 q40 q42
+CX q41 q42
+CX q41 q21
+CX q21 q40
+CX q20 q41
+HMR q41 b1
+CZ q19 q6 if b1
+X q6
+CX q28 q6
+CX q20 q19
+CX q42 q34
+CX q42 q43
+CCX q34 q43 q41
+CX q42 q41
+CX q42 q34
+CX q34 q43
+HMR q42 b94
+CX q41 q36
+CX q41 q39
+CCX q36 q39 q42
+CX q41 q42
+CX q41 q36
+CX q36 q39
+HMR q41 b95
+CX q42 q30
+CX q42 q38
+CCX q30 q38 q41
+CX q42 q41
+CX q42 q30
+CX q30 q38
+HMR q42 b96
+CX q41 q32
+CX q41 q27
+CCX q32 q27 q42
+CX q41 q42
+CX q41 q32
+CX q32 q27
+HMR q41 b97
+CX q42 q28
+CX q42 q37
+CCX q28 q37 q41
+CX q42 q41
+CX q42 q28
+CX q28 q37
+HMR q42 b98
+CX q41 q35
+CX q41 q0
+CCX q35 q0 q42
+CX q41 q42
+CX q41 q35
+CX q35 q0
+HMR q41 b99
+CX q42 q33
+CX q42 q1
+CCX q33 q1 q41
+CX q42 q41
+CX q42 q33
+CX q33 q1
+HMR q42 b100
+CX q41 q31
+CX q41 q2
+CCX q31 q2 q42
+CX q41 q42
+CX q41 q31
+CX q31 q2
+HMR q41 b101
+CX q42 q29
+CX q42 q3
+CCX q29 q3 q41
+CX q42 q41
+CX q42 q29
+CX q29 q3
+HMR q42 b102
+CX q41 q26
+CX q41 q4
+CX q41 q5
+CCX q26 q4 q5
+CX q41 q26
+CX q26 q4
+HMR q41 b103
+CX q6 q40
+CX q6 q43
+CX q6 q39
+CX q6 q38
+CX q6 q27
+CX q6 q37
+CX q6 q0
+CX q6 q1
+CX q6 q2
+CX q6 q3
+CX q6 q4
+CX q6 q5
+CX q7 q40
+CX q7 q43
+CX q7 q39
+CX q7 q38
+CX q7 q27
+CX q7 q37
+CX q7 q0
+CX q7 q1
+CX q7 q2
+CX q7 q3
+CX q7 q4
+CX q7 q5
+CX q7 q6
+CX q28 q7
+CCX q19 q7 q41
+CX q41 q20
+CX q41 q40
+CCX q20 q40 q42
+CX q41 q42
+CX q41 q20
+CX q20 q40
+HMR q41 b1
+CZ q19 q7 if b1
+CX q28 q7
+CX q42 q21
+CX q42 q43
+CCX q21 q43 q41
+CX q42 q41
+CX q42 q21
+CX q21 q43
+HMR q42 b104
+CX q41 q34
+CX q41 q39
+CCX q34 q39 q42
+CX q41 q42
+CX q41 q34
+CX q34 q39
+HMR q41 b105
+CX q42 q36
+CX q42 q38
+CCX q36 q38 q41
+CX q42 q41
+CX q42 q36
+CX q36 q38
+HMR q42 b106
+CX q41 q30
+CX q41 q27
+CCX q30 q27 q42
+CX q41 q42
+CX q41 q30
+CX q30 q27
+HMR q41 b107
+CX q42 q32
+CX q42 q37
+CCX q32 q37 q41
+CX q42 q41
+CX q42 q32
+CX q32 q37
+HMR q42 b108
+CX q41 q28
+CX q41 q0
+CCX q28 q0 q42
+CX q41 q42
+CX q41 q28
+CX q28 q0
+HMR q41 b109
+CX q42 q35
+CX q42 q1
+CCX q35 q1 q41
+CX q42 q41
+CX q42 q35
+CX q35 q1
+HMR q42 b110
+CX q41 q33
+CX q41 q2
+CCX q33 q2 q42
+CX q41 q42
+CX q41 q33
+CX q33 q2
+HMR q41 b111
+CX q42 q31
+CX q42 q3
+CCX q31 q3 q41
+CX q42 q41
+CX q42 q31
+CX q31 q3
+HMR q42 b112
+CX q41 q29
+CX q41 q4
+CCX q29 q4 q42
+CX q41 q42
+CX q41 q29
+CX q29 q4
+HMR q41 b113
+CX q42 q26
+CX q42 q5
+CX q42 q6
+CCX q26 q5 q6
+CX q42 q26
+CX q26 q5
+HMR q42 b114
+CX q7 q40
+CX q7 q43
+CX q7 q39
+CX q7 q38
+CX q7 q27
+CX q7 q37
+CX q7 q0
+CX q7 q1
+CX q7 q2
+CX q7 q3
+CX q7 q4
+CX q7 q5
+CX q7 q6
+CX q8 q40
+CX q8 q43
+CX q8 q39
+CX q8 q38
+CX q8 q27
+CX q8 q37
+CX q8 q0
+CX q8 q1
+CX q8 q2
+CX q8 q3
+CX q8 q4
+CX q8 q5
+CX q8 q6
+CCX q19 q40 q42
+CX q19 q40
+CX q42 q20
+CX q42 q43
+CCX q20 q43 q41
+CX q42 q41
+CX q42 q20
+CX q20 q43
+HMR q42 b115
+CX q41 q21
+CX q41 q39
+CCX q21 q39 q42
+CX q41 q42
+CX q41 q21
+CX q21 q39
+HMR q41 b116
+CX q42 q34
+CX q42 q38
+CCX q34 q38 q41
+CX q42 q41
+CX q42 q34
+CX q34 q38
+HMR q42 b117
+CX q41 q36
+CX q41 q27
+CCX q36 q27 q42
+CX q41 q42
+CX q41 q36
+CX q36 q27
+HMR q41 b118
+CX q42 q30
+CX q42 q37
+CCX q30 q37 q41
+CX q42 q41
+CX q42 q30
+CX q30 q37
+HMR q42 b119
+CX q41 q32
+CX q41 q0
+CCX q32 q0 q42
+CX q41 q42
+CX q41 q32
+CX q32 q0
+HMR q41 b120
+CX q42 q28
+CX q42 q1
+CCX q28 q1 q41
+CX q42 q41
+CX q42 q28
+CX q28 q1
+HMR q42 b121
+CX q41 q35
+CX q41 q2
+CCX q35 q2 q42
+CX q41 q42
+CX q41 q35
+CX q35 q2
+HMR q41 b122
+CX q42 q33
+CX q42 q3
+CCX q33 q3 q41
+CX q42 q41
+CX q42 q33
+CX q33 q3
+HMR q42 b123
+CX q41 q31
+CX q41 q4
+CCX q31 q4 q42
+CX q41 q42
+CX q41 q31
+CX q31 q4
+HMR q41 b124
+CX q42 q29
+CX q42 q5
+CCX q29 q5 q41
+CX q42 q41
+CX q42 q29
+CX q29 q5
+HMR q42 b125
+CX q41 q26
+CX q41 q6
+CX q41 q7
+CCX q26 q6 q7
+CX q41 q26
+CX q26 q6
+HMR q41 b126
+CX q8 q40
+CX q8 q43
+CX q8 q39
+CX q8 q38
+CX q8 q27
+CX q8 q37
+CX q8 q0
+CX q8 q1
+CX q8 q2
+CX q8 q3
+CX q8 q4
+CX q8 q5
+CX q8 q6
+CX q9 q40
+CX q9 q43
+CX q9 q39
+CX q9 q38
+CX q9 q27
+CX q9 q37
+CX q9 q0
+CX q9 q1
+CX q9 q2
+CX q9 q3
+CX q9 q4
+CX q9 q5
+CX q9 q6
+CX q9 q7
+CX q9 q8
+CX q28 q9
+X q9
+CCX q9 q40 q41
+CX q9 q40
+CX q41 q19
+CX q41 q43
+CCX q19 q43 q42
+CX q41 q42
+CX q41 q19
+CX q19 q43
+HMR q41 b127
+CX q42 q20
+CX q42 q39
+CCX q20 q39 q41
+CX q42 q41
+CX q42 q20
+CX q20 q39
+HMR q42 b128
+CX q41 q21
+CX q41 q38
+CCX q21 q38 q42
+CX q41 q42
+CX q41 q21
+CX q21 q38
+HMR q41 b129
+CX q42 q34
+CX q42 q27
+CCX q34 q27 q41
+CX q42 q41
+CX q42 q34
+CX q34 q27
+HMR q42 b130
+CX q41 q36
+CX q41 q37
+CCX q36 q37 q42
+CX q41 q42
+CX q41 q36
+CX q36 q37
+HMR q41 b131
+CX q42 q30
+CX q42 q0
+CCX q30 q0 q41
+CX q42 q41
+CX q42 q30
+CX q30 q0
+HMR q42 b132
+CX q41 q32
+CX q41 q1
+CCX q32 q1 q42
+CX q41 q42
+CX q41 q32
+CX q32 q1
+HMR q41 b133
+CX q42 q28
+CX q42 q2
+CCX q28 q2 q41
+CX q42 q41
+CX q42 q28
+CX q28 q2
+HMR q42 b134
+CX q41 q35
+CX q41 q3
+CCX q35 q3 q42
+CX q41 q42
+CX q41 q35
+CX q35 q3
+HMR q41 b135
+CX q42 q33
+CX q42 q4
+CCX q33 q4 q41
+CX q42 q41
+CX q42 q33
+CX q33 q4
+HMR q42 b136
+CX q41 q31
+CX q41 q5
+CCX q31 q5 q42
+CX q41 q42
+CX q41 q31
+CX q31 q5
+HMR q41 b137
+CX q42 q29
+CX q42 q6
+CCX q29 q6 q41
+CX q42 q41
+CX q42 q29
+CX q29 q6
+HMR q42 b138
+CX q41 q26
+CX q41 q7
+CX q41 q8
+HMR q8 b366
+CZ q26 q7 if b366
+CX q41 q26
+CX q26 q7
+HMR q41 b139
+X q9
+CX q28 q9
+CX q9 q40
+CX q9 q43
+CX q9 q39
+CX q9 q38
+CX q9 q27
+CX q9 q37
+CX q9 q0
+CX q9 q1
+CX q9 q2
+CX q9 q3
+CX q9 q4
+CX q9 q5
+CX q9 q6
+CX q9 q7
+CX q9 q8
+CX q8 q9
+HMR q19 b140
+HMR q20 b141
+HMR q21 b142
+HMR q34 b143
+HMR q36 b144
+HMR q30 b145
+HMR q32 b146

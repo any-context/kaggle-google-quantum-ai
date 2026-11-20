@@ -179,3 +179,16 @@ liveness の出所は evo32 `inv-q-liveness`（P25 は P28 とほぼ同じ）、
   4. 別家系の手がかり: Syed v13（47b31838）は 44Q で 44 本占有の op が **2,362**（P28 の約半分）。C はやや高く、1,708 対 1,690。
      43Q の候補としては P28 系よりこちらのほうが近い可能性がある。ソースが公開されたら最初に測る。
 - 損益分岐（GENERATOR_PLAN）: C 1,859@Q40、1,957@Q38。この家系の床（43〜44）より下に行くには、x→y の安い in-place 逆を持つ新しい家系が要る。現時点では未知。
+
+## 6. 進捗（2026-11-20 夜、WP1–WP3）
+
+- **WP1 合格**: `src/gen_invsqrt/base_k6.py` が Syed v12 + ahoirg K6 fork（ハッシュ固定の vendor、`build/gen/vendor/MANIFEST.sha256`）から K6 を byte 一致で再ビルド（sha 4560ac0c、公式 78,765.64、独立チェック済み）。
+  `passes/q21_k6.py`（maoxin a4d46b17 の q21 2 件）+ `passes/angle_lp.py`（自前 minimax LP）で 78,673.57 = maoxin と期待値同値（残差は draw）。
+- **WP2 合格（M0a）**: `src/gen_invsqrt/`（build.py、layout.py に LOWQ 結論 14 のパラメタ、18 段 stages、replay ブロック 18 個 + MANIFEST、passes 登録、全定義域ビットスライス模擬 `tests/sim.py`、段境界テスト、liveness）。
+  `--stage all=replay` が P28 と byte 一致（sha 5d8260a2）、公式 74,356.23 を lead が再実行で確認。まだ GENERATED=True の段は 0。
+- **WP3（解読、合格条件の一部未達）**: `notes/GEN_WP3_DECODE.md`。maoxin の 46→44 は再スケジュールではなく、table1 以降の中間値を作り直した別回路（共有 span 約 28 次元）。
+  幅を空けた機構: R1 = 各 divider 行の carry-in c0 を最後の使用直後に HMR（1 本）、R3 = 行 1 の select bit を保持せず再計算（+1 Tof で 1 本）、
+  R2 = F で早期 HMR した積の位相 fixup を条件付き再計算で払う（F +10.625）、R4 = product15 の位相負債を即時に払う（G −6.75）、R5 = table1/table2 ROM の再合成（各 −6、出力を不要になった番地線に in-place で書く）。
+  Fredkin 化は幅に寄与しない。段 Toffoli は静的カウントで完全一致（総計 −14.625）。**規則から実際に段を再生成するのは未実施**。回転課金 +9.0 は低位ビット精度の低下が原因と推定（未価格付け）。
+  本台帳 §2 の「C −8, D −1」は D 開始位置の誤りで、正しくは C+D −9、F +10.625、G −16.75。
+- 次: R1（HMR 前倒し + 区間彩色による線割り当て）を汎用パスとして書き、a4d46b17 の D 段で 44 本に収まるかを全定義域で確認 → R3, R2, R4 → R5（表探索）。A/B/H/I の gen 化（WP4）を並行。
