@@ -192,3 +192,104 @@ liveness の出所は evo32 `inv-q-liveness`（P25 は P28 とほぼ同じ）、
   Fredkin 化は幅に寄与しない。段 Toffoli は静的カウントで完全一致（総計 −14.625）。**規則から実際に段を再生成するのは未実施**。回転課金 +9.0 は低位ビット精度の低下が原因と推定（未価格付け）。
   本台帳 §2 の「C −8, D −1」は D 開始位置の誤りで、正しくは C+D −9、F +10.625、G −16.75。
 - 次: R1（HMR 前倒し + 区間彩色による線割り当て）を汎用パスとして書き、a4d46b17 の D 段で 44 本に収まるかを全定義域で確認 → R3, R2, R4 → R5（表探索）。A/B/H/I の gen 化（WP4）を並行。
+
+## 7. ThemBones Q39 への乗り換えと M1/M2 計画（2026-11-21）
+
+出典: `build/gen/tb39-vendor-rebuild/NOTES.md`（+ 独立チェック `build/gen/check-tb39-vendor-rebuild/NOTES.md`）、
+`build/gen/tb39-profile/PROFILE.md`、`build/gen/public-code-survey/SURVEY.md`。
+クレジット: team ThemBones（danishlynxthembones、dataset vqcc-thembones-milestone-generators、Apache-2.0）、上流 Syed Asad Ali（Apache-2.0）。
+単位: invsqrt コスト = Q × C。Q39 で 1 Tof/shot = 39 単位 = invsqrt −0.062 % = スコア約 +0.021 %（スコアは 3 課題の幾何平均なので invsqrt −x % ≒ スコア +x/3 %）。
+1 本の価値は Q39 で 1,616.8 単位（invsqrt −2.56 %、スコア +0.87 %）。損益分岐は Q38 で ΔC ≤ +42.5、Q37 で ΔC ≤ +87.4（合計）。
+
+### 7.1 新しい基準線: TB39（c639a045、63,055.044、Q39、C = 1,616.8 = Tof 1,379.38 + 回転・T の課金 237.4）
+
+- **作り方**: `python -m gen_invsqrt.build --base tb39`（`src/gen_invsqrt/base_tb39.py: build_tb39(out_kmb, keep, params)`）。
+  - vendor は `build/gen/vendor/thembones_inv/`（dataset zip から取り出し、チームの GENERATORS_MANIFEST と全件照合、自前 `MANIFEST.sha256`、LICENSE/NOTICE/third_party 保持）。
+  - チームの 1 コマンド駆動 `tools/f9_i1_stack.sh`（KIND q18）を Python で再実装し、temp root にコピーして `python -I` シム経由で実行（HOME = temp root、clean env）。
+    例外は 1 箇所（`invsqrt_fc_s19r91pass` が `sys.executable r91_inv_step_build_patch.py` を -I なしで呼ぶ。temp root 内、clean env）。
+  - 欠けていた FC18-M9 デバイス `m9dev.json` は自前ツール `src/gen_invsqrt/tb39_m9dev.py` でチームの m9frame + m9q 手順を再導出（`data/tb39_m9dev.json`: 6 CZ、2 Z、符号 1、自由単項 2 個は 0）。
+  - パイプライン: srcM → s5 genpatch（q11 lend）→ staged q18 program（6 AND）→ cfg_M + cfg_b312g r91 → emit（40 本、toffolis_exp 1401.88、sha 8358a08e）
+    → 幅ステップ（HMR 前倒し + X 対除去 + relabel、40 → 39）→ P1 affine（1427 → 1408）→ post-chain（→ 1405、T-fold −1 T）→ R91 split-debt → kmb。
+  - **byte 一致 3 回**（直接、build.py 経由、env -i の独立チェック。proof なしでも同じ sha なので参照 kmb に依存しない）。公式 verifier（default salt）PASS 63,055.04435976352。
+    1 ビルド約 140〜150 s（1 コア、numba なしで numpy fallback）。emit だけなら 2 s（`stop_after='emit'`）。
+  - これで invsqrt は**生成器コードから出る**（ホスト見解: 賞は生成器コードから、discussion 756131。replay の M0a と splice パッチは該当しない）。
+- **パラメタ化済みのつまみ**（`DEFAULT_PARAMS` / `DEFAULT_ENV`）:
+  - env: `S5LEND`、`FCGEN`（undo game 形 "7,3,0;9,3,1" = L, C, ccz）、`C1ADD/C1PRED/C1UNDO/C1MIX/C1CCZ/C1MIXBEST`、`R41_XT/R41_XC/R41_XTK`、`FXACCCAP`、
+    `I39_CAPS`（段ごとの幅上限 "H1=38,..."）、`FCPOL`、`FX_XC`、`CHIPROG8/CHI6K5`、`AFFLEND`、`R56_LEV`。
+  - cfg_M への deep-merge（61 キー: cap 39、sched2、h1c、ep_*、narrow、rowopt_*、ep_retire q18..q21、m、…）、`prog`（q18 staged program）、
+    angles、router、m9dev、genpatch、src_edits、early_wires/xpair/relabel/affpass/pubchain/r91 の on/off、chain_env、proof、q_target。
+  - つまみの動作確認: `S5LEND=0` → fc19_b312（75819c6a）公式 63,098.90 = 記録の親と一致。**q11 lend の価値は −43.86 単位（−1.125 Tof/shot）**。
+- 段の地図（PROFILE §1、全定義域の自前模擬、境界は厳密）: NORM 51 / ROOT 35 / CENTRE 9 / DIV1 120 / DIV2 122 / H1 88 / MAIN 182 / END 124（3 T、33 回転）
+  / MAIN_undo 218.13 / H1_undo 106 / DIV2_undo 122 / DIV1_undo 115 / CENTRE_undo 9 / ROOT_undo 35 / NORM_undo 43.25 Tof。
+  幅 39 の op は 3,305（166 クラスタ）で、84 % が MAIN + MAIN_undo。NORM/ROOT/CENTRE は ≤ 36。
+- **扱いの変更**: P28 replay（§3, §6 の WP2）と WP3 の R1〜R5 は**生成器の土台としては廃止**、参照資料として残す。`--base k6` / `--base p28` も参照用。
+
+### 7.2 TB39 がやったことと、我々の予測との照合
+
+| 項目 | 我々の予測（LOWQ_FEASIBILITY / WP3） | TB39 の実際 | 判定 |
+|---|---|---|---|
+| 家系 | K1（奇数除数の割り算を桁ごとに戻す）は「死、約 2,600、1 桁 13〜26 Tof」 | 8 ビット根 Q、d = 2Q+1（9 ビット）で非回復型割り算 3 本（DIV1, DIV2, MAIN）、商は剰余の符号に in-place、ROM なし、後半は鏡像。**1 行 8 Tof（順）、8〜9.5（逆）**、C は P28 より −70.9 | **予測が外れた**。K1 の単価を 1.6〜3 倍悲観していた（除数を 9〜10 ビットに縮める発想がなかった） |
+| 位相時点の情報の床 | 29〜31 本 | greedy 単射 29（END 開始・初回転とも）、生存 36〜37 | 的中（床に到達） |
+| stash | 「HMR 後払い族 s = 7〜11 で Q39〜43 が分岐内」、Q = 32 + s | stash 5 本（根 3 + H1 carry q33 + k 閾値 1）+ 根 4 本（q18〜q21）を END 前後で HMR → 作り直し 15 Tof（3.8/本）→ 直後に Z で払う。s = 7（根 7 ビット）、32 = 27 + 4 + 1 で **Q39 が文字どおり成立** | 機構（R-T5）は的中、単価は予測（E18 の 34.5 T/本、+28〜+132）より 1 桁安い |
+| R1 早期 HMR + 区間彩色 | 主な幅のレバー | 幅ステップ 40 → 39（0 Tof）。HMR の遅れは P28 の 1/10（gap 合計 2,149 対 20,956 op） | 的中（TB の T8 + T9 と同じ） |
+| R2 HMR 今、fixup 後払い | 使う | 2 clean wire の狭い行: carry を即 HMR、位相負債は undo 行で払う（順 0 CZ、逆 7〜10 CZ + 条件付き CCX 3） | 的中 |
+| R3 安い AND は保持せず再計算 | 使う | w25ret（桁 24 を最後の読み出し後に X 測定、w25 = 1 + q21 + q20·w24 を 1 CCX で再構成）、q11 lend | 的中 |
+| R4 / R5 | product15 の負債即払い / ROM 再合成 | product も ROM もない | 不適用 |
+| 「Q36〜40 はこの族では無理」 | P28 系の結論 | 家系を変えれば Q39 で C も下がる | P28 系に限れば正しかったが、家系変更を見落とした |
+
+教訓: 下界は「家系の中」でしか効かない。LOWQ §3 の家系表で最楽観でも「死」とした行（K1）が勝者だった。単価の見積りは、段の幅（ビット数）を変数として残すべきだった。
+
+### 7.3 レバーの順位
+
+#### M1（Q39 のまま C を下げる）
+
+| 順 | レバー | 価値（単位 / スコア） | 根拠 | 下界・上限 | 手間 |
+|---|---|---|---|---|---|
+| 1 | **窓幅 L と算術誤差の再配分**（L = 36 → 35、回転 33 → 32） | 回転の課金は LOWQ で L = 35 最適 216.9 対 TB39 の 237.4 → **上限 −20.5 Tof-eq = −800 単位（スコア +0.42 %）**。さらに語が 1 ビット減るので M2 の 1 本にも効く | LOWQ §2（全数: L = 34 から可能、L = 35 で 30 本単射）。TB の `invsqrt_sw_model.py`（T17、`lp_fast` :708）で設計を数秒で価格づけできる | 上限は算術誤差 0 を仮定した値。TB39 の算術誤差が tol をどれだけ使っているか未測定。L = 35 で余りが残らなければ 0 | 小（sw_model を temp copy で回すだけ、半日）。乗れば DIV/MAIN の行数・桁位置の生成器変更が中 |
+| 2 | **lend（T5）を他の un-add に広げる** | 1 箇所 ≒ −1 Tof/shot = −39 単位（+0.02 %）。H1 の 1 箇所で実測 −1.125 | S5LEND の実測（63,098.90 → 63,055.04）。`s5_inv_h1end_genpatch.py` の形式。候補は 2 次形式で表せる idle wire を持つ undo ブロック | 箇所ごとに game_price(C+1) − game_price(C) が厳密な上限（T3） | 中（候補探索は自前 sim で全定義域、各 1〜2 h） |
+| 3 | **emit 段のつまみ掃引**（`FCGEN` 形、`I39_CAPS`、cfg `sched2`/`h1c`/`rowopt_*`/`ep_*`、q18 program） | 未測定。emit 2 s で toffolis_exp を直接読める | つまみは全部 params に出ている。EA ではなく格子・座標探索で十分な数 | emit の toffolis_exp は post-chain 前の値。post-chain の利得（−22.5）が保たれる保証はない → 上位だけ full build | 小（スクリプト 1 本、数時間）。EA/GPU は使わない |
+| 4 | **q33 退役 → 浮いた 1 本を MAIN 行 / undo に渡す**（Q39 のまま） | 推定: undo 行 9.5 → 8〜8.5 Tof × 約 19 行の一部 − q33 再構築 19〜22 → 正味 ±10 程度（不確か） | PROFILE §4.1: q33 は op 6554〜16417 で idle、幅 39 op の 2,882 を覆う | 再構築価格の厳密下界なし（don't-care 3.1 M/2^23 で次数論法が効かない） | 中〜大（H1 の carry を生成器で再 emit） |
+| 5 | 角度 LP、post passes（T11/T12） | 0 | TB 角度は LP 最適（evo41、51,917,278 対 51,917,281）、pubpass と T-fold は固定点 | 閉 | — |
+
+#### M2（Q38 / Q37）
+
+| 順 | レバー | 価値 | 根拠 | 下界・上限 | 手間 |
+|---|---|---|---|---|---|
+| 1 | **Q38: q33 退役 + 残り 423 op（41 クラスタ）の個別処理** | ΔC = 0 なら −1,616.8 単位（スコア +0.87 %）。見積り ΔC +40〜+55 → 分岐 +42.5 に対し**際どい**（ΔC +30 なら −476 単位 = +0.25 %） | q33 1 本で 2,882/3,305 を被覆（rebuild 19〜22 AND、推定）。DIV2 の carry = MAJ(q19,q26,q32) で 1 AND、DIV2_undo の q29 は定数 1 で 0。DIV1/DIV2 の undo 行は順方向より 5〜7 本広い → pebble2 で +0.5/行 × 17 ≒ +8.5（上側）。H1/H1_undo 21 クラスタは低 fan-in 一時値の再計算（q37 = f(q3,q13) など）で +10〜21 | 厳密下界なし。厳密化の道具: T3 `game_price(n, C−1)` で undo ブロックごとの 1 本の価格は**厳密**に出る。q33 の rebuild は SAT（codesat2 / T16 の幅制約テンプレート）で上から締める | 大（emit 側の変更が要る）。まず価格表（小）で go/no-go |
+| 2 | **L = 35 による語 1 ビット削減**（M1 #1 と同じ） | M2 #1 の被覆を補助。MAIN 行の幅 39 = 語 20 + 窓 + carry 2 + U 8 + v 7 + k 4 の語側が 1 減る | LOWQ §2（30 本単射） | 算術誤差の余り次第（未測定） | M1 #1 の判定に便乗 |
+| 3 | `I39_CAPS` 全段 38 の emit 試験 | どの段が 38 を拒否するかの厳密な地図（コスト 0 の情報） | SURVEY §2c-2（`r64_inv_stack_xcrun.py:30-45`） | — | 小（emit 1 回、数分） |
+| 4 | Q37 | 分岐 +87.4 | q33 の後は MAIN/END/MAIN_undo で idle なのは情報を持つ k フラグだけ。行を 1 clean wire（Cuccaro 型、約 17 対 8 Tof/行）にすると約 +9 × 49 行 | **この家系では数え上げで死**（厳密証明ではないが桁が違う）。開くには MAIN 自体で 1 本空く語・U の符号化（w25ret の拡張）が要る | 大、後回し |
+
+### 7.4 公開技法の移植（SURVEY §2b の T 番号）
+
+**invsqrt（優先順）**
+1. **T3 undo game 価格関数**（`r32_inv_clean_rp_game.py:241 game_price(n, clean, feed, ccz)`）: ブロックごとの「1 本減らすと何 Tof か」を厳密に出す。M2 の go/no-go の根拠になるので最優先。まずは vendor のまま temp copy で呼び、次に自前で `passes/price_game.py` を書く。
+2. **T6 squeeze（affine な idle 値の drop）+ T7 small-function rebuild（≤ 6 入力、1〜2 AND）+ R-T5 の Z 後払い**: 自前コードで `passes/squeeze.py` として書く（設計は TB、実装は我々、クレジット明記）。Q38 の残り 423 op と q33 の処理に直接使う。
+3. **T8 relabel（多出力 busy 規則: 出力 0/1、seed 1/2 の 4 モードで 0 のときだけ区間終了）+ T9 HMR 前倒し / X 対除去**: `passes/relabel.py`。我々の `tests/liveness_tb39.py` が測る peak を実際の本数にする段。
+4. **T5 lend**: 「2 次形式で表せる idle wire を un-add の間だけ貸す」汎用探索。M1 #2 と M2 #1 の両方の道具。
+5. **T17 sw_model**: 設計（L、margin、行数、桁位置）の数秒価格づけ。M1 #1 の判定。
+6. **T1 kit（LIFO 割り当て、mirror）/ T2 narrow adder / T4 policy emitter**: 自前の段（`stages/*.generate`）を書くときの設計基準。順方向だけ書けば逆が出る。
+7. **T16 幅制約つき min-AND SAT**: q33 rebuild の上からの締め付け（既存 `codesat2.py` に幅テンプレートを足す）。
+8. **T24 の 4 モード検査**: `tests/sim.py` / `tests/boundary.py` の既定にする（出力 0/1 の両経路の破綻を防ぐ）。
+9. 既に TB39 で固定点のもの（T10 hop、T11 c2/c3、T12 T-fold、T13 split-debt）は新しい設計を作ったときに再適用するだけ。
+
+**DQI（将来の gen_dqi）**
+- M0 = TB の chain（kit `kv_unfused5` + `DQI_INT_EXT` 29 モジュール、`tools/sh/dqi_int_zc5b.sh`）で file A を再ビルド。記録は 1 回のみ、約 40 分 2 コア、ulimit -v 16 GB、DQI lock。22 ファイルが numba を import（fallback 未確認）。
+- 移植価値の高い技法: **2 パス trace + Belady 追い出し**（`dqi_int_zpk2.py:112, 178`、invsqrt の hold/lend にも転用可）、
+  **K(2,n) 共有オペランド GF(8) 積表**（154/224/308 項 対 168/252/336）は我々の GF(2^12) 乗算レバーに関係（flip C コードは未同梱 → 自前 walker）、
+  幅適応の形選択（`dqi_dq3_inv24.py`）、呼び出しフレーム LCS による splice 照合（`dqi_int_inv17map3.py`）。
+
+**chem（将来の gen_chem）**
+- TB の entry `chem_c3_entry_raw.py`、gauge `lead_gauge.py`、`chem_rk7/wr7_table7c.py` は**未同梱** → 自前で書く必要あり。loader エンジン（`chem_own_engine.py`、行列マトロイド parity）と丸めツールはある。
+- almondlabs（Apache-2.0、データのみ）は連続 fit だけで chem −0.022 %（スコア +0.0074 %）。手法文（pool ごとの O(46) gauge + 厳密 Givens L1 掃引 + Hellmann-Feynman VJP の拡張ラグランジュで誤差の余りを使い切る）は numpy/scipy だけで再実装できる。
+  part の採用自体は lead の public-sweep 案件（本計画の外）。
+
+### 7.5 次の 3 作業パッケージ（受け入れ試験は公式 verifier `.venv/bin/python tools/local_cv.py <dir> --tasks invsqrt`、dqi.kmb と dfthcsos/ は P28/pf から symlink）
+
+| WP | 内容 | 受け入れ試験 | 時間 | lock |
+|---|---|---|---|---|
+| **G1 価格表と幅地図**（M2 go/no-go） | (a) `I39_CAPS` を全段 38 にした emit で、拒否する段・タグを列挙。(b) T3 `game_price` で FCGEN の各 undo ブロックの C → C−1 の厳密価格表。(c) q33 rebuild を幅制約 SAT で上から締める（≤ 22 AND を目標）。(d) 合計 ΔC の上限・下限 | 表が PROFILE §4.1 の 41 クラスタ + q33 を全部覆い、各行に「厳密 / 見積り」の印。厳密な下限の合計 > 42.5 なら Q38 を閉じる、上限 < 42.5 なら G3 へ。verifier は使わない（ビルドしない）が、(a) の emit 出力は自前 sim で全定義域正しいこと | 半日 | heavy1（emit は軽い） |
+| **G2 自前パスでの置き換え**（squeeze / relabel / R-T5） | T6+T7+T8 を自前 `passes/squeeze.py`, `passes/relabel.py`, `passes/rt5.py` として実装し、TB の幅ステップ（ghost_early + xpair + relabel）を自前パスに差し替えて `--base tb39` をビルド | 公式 PASS、**Q = 39、cost ≤ 63,055.04**（同値または改善）。4 モード全定義域で x 復元・scratch 0・位相一致。`S5LEND=0` 版でも同じく 63,098.90 以下 | 1〜2 日 | heavy1 |
+| **G3 M1 掃引と L = 35 判定** | (a) sw_model（temp copy、python -I）で TB39 設計の算術誤差と tol の余りを測り、L = 35（32 回転）が成立するか判定。(b) emit つまみ（FCGEN、cfg sched2/h1c/rowopt_*、q18 program、追加 lend 候補）を `stop_after='emit'` で格子掃引し、上位 5 点だけ full build | 公式 PASS で **Q39 かつ cost < 63,055.04**（1 Tof/shot = −39 単位から採用候補）。default salt に加え multi-salt（AGENTS の規則）で悪化なし。(a) が否なら L = 35 を数値つきで閉じる | 1 日 | heavy1（full build は 1 本ずつ） |
+
+G1 の結果で分岐: Q38 が開いていれば G1 → q33 退役の emit 変更（G4 = M2 本線）、閉じていれば G3 の M1 に集中。

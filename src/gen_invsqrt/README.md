@@ -8,6 +8,8 @@ Plan: `docs/GENERATOR_PLAN.md`; ledger, M0 plan and work packages: `notes/GEN_LE
 | `python -m gen_invsqrt.build --out X.kmb --stage all=replay` | P28 by stage-block replay (byte-identical to P28, sha 5d8260a2) |
 | `python -m gen_invsqrt.build --out X.kmb --stage all=replay --stage root=gen` | mix: one stage from its generator |
 | `python -m gen_invsqrt.build --out X.kmb --base k6` | 46Q ahoirg K6 via `base_k6.build_k6` (WP1) |
+| `python -m gen_invsqrt.build --out X.kmb --base tb39 [--set KEY=JSON] [--params P.json] [--keep DIR]` | 39Q ThemBones c639a045 (63,055.04) from the vendored generator via `base_tb39.build_tb39` (~150 s); knobs = `base_tb39.DEFAULT_PARAMS` / `DEFAULT_ENV` (e.g. `--set env.S5LEND='"0"'` gives fc19_b312 75819c6a, 63,098.90) |
+| `python -m gen_invsqrt.tests.liveness_tb39 X.kmb --tags T.json --emit E.kmx [--json J]` | full-domain liveness / boundary report segmented by the generator's own stage tags |
 | `python -m gen_invsqrt.tests.boundary [X.kmb] [--ref J] [--write-layout]` | full-domain boundary states + liveness |
 | `python -m gen_invsqrt.tests.test_gen_vs_replay [STAGE..] [--all] [--negative-control]` | gen stage == replay boundary state |
 | `python -m gen_invsqrt.tests.liveness [X.kmb] [--json J]` | per-stage peak width, ops at peak / at Q, clusters |
@@ -26,6 +28,11 @@ Official cost: `.venv/bin/python tools/local_cv.py <dir with invsqrt.kmb, dqi.km
 3. Build `--stage all=replay --stage <stage>=gen` and run the official verifier; record the cost delta.
 
 ## Provenance and licence
+
+`base_tb39.py` drives team ThemBones' invsqrt generator (Kaggle dataset vqcc-thembones-milestone-generators,
+danishlynxthembones / team ThemBones, Apache-2.0; FC fork of Syed Asad Ali's generator), vendored with a SHA256
+manifest in `build/gen/vendor/thembones_inv/` (LICENSE, NOTICE, third_party__* kept) and run only from a temp copy.
+`data/tb39_m9dev.json` is our re-derivation of their FC18-M9 device (not shipped; `tb39_m9dev.py`).
 
 `replay/p28/` holds stage blocks cut from P28 = maoxin123's public acc7b9c8 (Apache-2.0; lineage Syed Asad Ali v12
 -> ahoirg K6 -> maoxin123) + our final-tail port; see `replay/p28/NOTICE` and `LICENSE`. The code in this package

@@ -2,12 +2,16 @@
 
     cd src && ../.venv/bin/python -m gen_invsqrt.build --out X.kmb [--stage NAME=gen|replay ...] [--base p28|k6]
         [--pass NAME[:stage,stage]] [--kmx X.kmx] [--report X.json]
+    ../.venv/bin/python -m gen_invsqrt.build --out X.kmb --base tb39 [--params P.json] [--set KEY=JSON ...] [--keep DIR]
 
 --stage   per-stage emission mode; NAME may be `all`.  Later flags override earlier ones
           (`--stage all=replay --stage root=gen`).  Default per stage: `gen` if the stage module has
           GENERATED = True, else `replay`.
 --base    p28 (default): stage-wise assembly on the 44Q P28 layout.
           k6: the 46Q ahoirg K6 circuit from base_k6.build_k6 (WP1, Syed v12 + ahoirg fork); no stage modes.
+          tb39: the 39Q ThemBones circuit (c639a045) from base_tb39.build_tb39 (vendored ThemBones generator);
+          knobs via --params (JSON file) and --set KEY=JSON (dotted keys go into nested dicts, e.g.
+          --set env.FCGEN='"7,3,0"' --set cfg.cap=40); see base_tb39.DEFAULT_PARAMS / DEFAULT_ENV.
 --pass    run a registered pass (gen_invsqrt.passes) on the listed stages (stage scope) or the whole circuit.
 The output is always written as binary kmb through kickmix.
 """
@@ -91,16 +95,49 @@ def build_k6(out: Path) -> str:
     return sha256(out)
 
 
+def build_tb39(out: Path, params: dict, keep=None) -> dict:
+    from .base_tb39 import build_tb39 as _tb
+    return _tb(out, keep=keep, params=params)
+
+
+def parse_sets(specs, params: dict) -> dict:
+    for spec in specs or []:
+        k, _, v = spec.partition('=')
+        try:
+            val = json.loads(v)
+        except json.JSONDecodeError:
+            val = v
+        d = params
+        ks = k.split('.')
+        for kk in ks[:-1]:
+            d = d.setdefault(kk, {})
+        d[ks[-1]] = val
+    return params
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True)
     ap.add_argument('--stage', action='append', default=[])
-    ap.add_argument('--base', choices=('p28', 'k6'), default='p28')
+    ap.add_argument('--base', choices=('p28', 'k6', 'tb39'), default='p28')
+    ap.add_argument('--params', help='tb39: JSON file of build_tb39 params')
+    ap.add_argument('--set', dest='sets', action='append', default=[], help='tb39: KEY=JSON param override')
+    ap.add_argument('--keep', help='tb39: keep the work root here')
     ap.add_argument('--pass', dest='passes', action='append', default=[])
     ap.add_argument('--kmx', help='also write the kmx text here')
     ap.add_argument('--report', help='write a JSON build report here')
     a = ap.parse_args(argv)
     out = Path(a.out)
+    if a.base == 'tb39':
+        if a.stage:
+            raise SystemExit('--stage is only supported with --base p28')
+        params = json.loads(Path(a.params).read_text()) if a.params else {}
+        r = build_tb39(out, parse_sets(a.sets, params), keep=a.keep)
+        print(f"tb39 -> {out} sha256 {r['sha256']}" + ('  (== ThemBones c639a045)' if r['identical'] else '')
+              + f"  wires {r['wires']} carry {r['carry']} proof {r.get('proof_pass')}")
+        if a.report:
+            Path(a.report).write_text(json.dumps(r, indent=1, default=str) + '\n')
+        return
     if a.base == 'k6':
         if a.stage:
             raise SystemExit('--stage is only supported with --base p28')
