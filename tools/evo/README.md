@@ -35,3 +35,14 @@ Read each file's header before use: several take positional args documented only
 
 Calibration lesson (round 39): crossover was the missing ingredient for chem; flip walkers over F_8 and
 quadratic EAs at n >= 5 fail calibration, so their nulls are weak.
+
+## Added after round 40 (2026-11-20)
+
+| File | What | Origin |
+|---|---|---|
+| `kmbcol.py` | binary kmb column reader/applier: edit DQI kmb without 1 GB text dumps; reproduces public edit scripts byte-exactly | evo40 public-sweep |
+| `bil.c` | exact bilinear rank decider (calibrated GF(8) mult = 6; GF(4) x GF(64) = 9) | evo40 dqi-history-cache |
+| `rs.c` | exact "16 independent rank-ones in span(S) covering D" test = rk1 at every r (lemma) | evo40 gf24-rk1 |
+| `gq4.cu` | GPU quadratic flip walker + elitist EA: calibrated to n=5..8 optima (13/15/22/24); fails n=12 45->42 | evo40 gf12-ea-v2 |
+| `qsysA.py` | code-fixed exact SAT for quadratic programs ([I|A] coefficient matrix, RREF planes) | evo40 gf12-ea-v2 |
+| `span.c` | full-domain (3.13M inputs) exact span test for invsqrt phase functions | evo40 inv-history-cache |
