@@ -30,6 +30,7 @@ Reusable research tools: `tools/evo/` (see its README). History: `notes/EVO_LOG.
 
 ## 2. Direction (user mandates, latest first)
 
+- **2026-11-20 (later): build our own invsqrt generator (tier 3)** — plan and milestones in `docs/GENERATOR_PLAN.md`, ledger `notes/GEN_LEDGER.md`.
 - **2026-11-20: EA / GPU brute-force search is DISCONTINUED** (40 rounds, 0 deployed gains). Do not start EA, flip-graph,
   SA or GPU walks. Work only with the methods that raised the score (`docs/SCORE_METHODS.md`, `own-patch` skill):
   1. Public sweep every ~12 h; adopt better public parts the same day and re-port our patches onto them.
