@@ -6,13 +6,14 @@ Procedures live in skills under `.claude/skills/`; this file holds the model, th
 
 | Skill | Use it for |
 |---|---|
-| `headroom-round` | one round of the parallel search loop (pick tracks, brief agents, run the Workflow, record) |
-| `lever-proof` | working ONE headroom spot: price, bound, exact search, heuristic search, close or deploy |
+| `own-patch` | **the proven own-gain playbook**: re-port our patches, audit a new base for skipped copies / retention / known-neighbour rewrites / fixup order / SAT minima / public-idea coverage |
+| `headroom-round` | one round of parallel agents (one per spot, Workflow, record) |
+| `lever-proof` | working ONE spot: price, premise, bound, exact proof, close or deploy |
 | `public-sweep` | the 12-hourly sweep of public kernels/datasets and re-porting our own patches onto a new base |
 | `verify-stage` | turning a candidate into a verified, staged portfolio (binary kmb, CV, zip, registry) |
 
-EA / GPU search methodology (representations, fitness, operators, calibration ladder, catalog): `docs/EA_METHODS.md`.
-Reusable research tools: `tools/evo/` (see its README). History: `notes/EVO_LOG.md` (rounds 1–38, what is closed and by which proof). Per-track notes:
+What actually raised the score (own methods A–H, with gains): `docs/SCORE_METHODS.md`. EA / GPU search (ARCHIVED, discontinued 11/20): `docs/EA_METHODS.md`.
+Reusable research tools: `tools/evo/` (see its README). History: `notes/EVO_LOG.md` (rounds 1–40, what is closed and by which proof). Per-track notes:
 `build/evoN/<label>/NOTES.md`. CV practice: `docs/LOCAL_CV.md`. Submissions: `submissions/registry.jsonl`.
 
 ## 1. Scoring model (know the exchange rates before touching anything)
@@ -27,16 +28,20 @@ Reusable research tools: `tools/evo/` (see its README). History: `notes/EVO_LOG.
 - chem (dfthcsos): lambda_eff × T × Q, deterministic. lambda floor is 0.003 % away: chem moves only via T×Q.
 - Reference costs: invsqrt 2076774.233715282, dqi 24439463583672.93, dfthcsos 3355599588.3155375.
 
-## 2. Direction (user mandates)
+## 2. Direction (user mandates, latest first)
 
-1. Main work = structural search with exact fitness (EA / GPU brute force / SAT), not copying notebooks (11/17).
-2. Rank sub-circuits by headroom × repetition count; repeated gadgets multiply savings.
-3. Search both fine parts (gadgets, windows) and global structure (architecture, schedules, register allocation).
-4. "Closed" is provisional. Test the opposite direction (spend a qubit to save T and vice versa) with an explicit breakeven.
-5. Public sweep every ~12 h as the secondary check — 4 of our last 6 portfolio gains (P17, P22, P25, P27) came from it.
-6. Gate submissions on CV; staging is ours, `kaggle competitions submit` is the user's (the classifier blocks it).
+- **2026-11-20: EA / GPU brute-force search is DISCONTINUED** (40 rounds, 0 deployed gains). Do not start EA, flip-graph,
+  SA or GPU walks. Work only with the methods that raised the score (`docs/SCORE_METHODS.md`, `own-patch` skill):
+  1. Public sweep every ~12 h; adopt better public parts the same day and re-port our patches onto them.
+  2. On every new base, audit for the proven own-gain patterns: skipped transplant copies (C), product retention on
+     provably-|0> wires (D), measurement-fixup re-scheduling by exact DP (E), rewrites using known neighbouring values (F),
+     SAT minima of small sub-circuits (A), public ideas not applied at every site (G).
+  3. Big moves only by design through the builders (B: per-stage qubit reduction with exact cost vs breakeven).
+- Still valid: rank by headroom × copies; "closed" is provisional when a premise changes; write the breakeven of the
+  opposite move; gate on CV; staging is ours, `kaggle competitions submit` is the user's.
+- Superseded: 11/17 "main work = EA / GPU structural search".
 
-## 3. The research method (distilled from 38 rounds)
+## 3. The research method (distilled from 40 rounds)
 
 Work every spot down this ladder and stop at the first rung that settles it (details: `lever-proof` skill).
 
@@ -54,9 +59,8 @@ Work every spot down this ladder and stop at the first rung that settles it (det
    AND-closure (degree filtration) for ≤128-row multi-output blocks; MITM; enumeration with structural cuts;
    LP for angles; matroid parity for pairing. Cross-check every UNSAT/optimality claim with an independent
    encoding or solver.
-6. **Heuristic search last.** EA / flip graph / SA on GPU, seeded with the deployed implementation. **Calibrate on an
-   instance with a known answer before trusting a null** (the GF walker failed n=10 calibration once, voiding 6e11 flips).
-   Report steps/generations and whether the null is strong (calibrated) or weak.
+6. **(Discontinued 11/20) heuristic search.** No EA / GPU walks. If a gap remains after rungs 3–5, record it as open
+   with its ceiling and move on.
 7. **Deploy.** Generator or splice → binary kmb → exact verification → `verify-stage`.
 8. **Record.** Closed: proof type or count. Open: ceiling estimate + concrete next step. In NOTES.md as you go.
 
@@ -64,7 +68,7 @@ Work every spot down this ladder and stop at the first rung that settles it (det
 
 One round = one Workflow of 2–5 (max ~7) agents, one per headroom spot, each in `build/evoN/<label>/`.
 Output schema `{label, gain_found, cost_before, cost_after, portfolio, summary, headroom[], closed[], notes_path}`.
-Rounds never overlap. Cadence: `/loop` in-session or the prompt "伸びしろの箇所を探索して". Cloud routines cannot
+Rounds never overlap. Cadence: after every base change (own-patch audit + re-port) and every ~12 h (public sweep). Cloud routines cannot
 reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-round` skill.
 
 ## 5. Shared rules for every agent
@@ -101,7 +105,8 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 ## 7. Lessons
 
 - Recon before build; adopt public parts the same day; attack only what the public calls open, with tools it lacks.
-- Exhaust cheap bounds before any EA; a counting argument closed several rounds in minutes.
+- Own gains came from exact proofs + content-match splices (trace, DP, SAT), never from EA / GPU walks (0 in 40 rounds).
+- Exhaust cheap bounds first; a counting argument closed several rounds in minutes.
 - Exact-match transplants skip copies inside wrappers; sweep by builder trace (P16's −160 T came from this).
 - Our patches must be re-ported onto every new public base (line offsets change; some patches are already absorbed).
 - Verify claims with an independent method: diagonal bugs, gauge errors and sampled ranks produced false leads.

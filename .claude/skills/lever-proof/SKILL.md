@@ -1,6 +1,6 @@
 ---
 name: lever-proof
-description: Method for working one GQAI headroom spot (a gadget, window, stage or architecture lever) to a verified gain or an exact closure — price, premise check, cheap bounds, exact fitness, SAT/enumeration, calibrated GPU/EA search, deploy. Use inside a round track or whenever asked to attack a specific sub-circuit.
+description: Method for working one GQAI headroom spot (a gadget, window, stage or architecture lever) to a verified gain or an exact closure — price, premise check, cheap bounds, exact fitness, SAT/enumeration, deploy (EA / GPU search discontinued 2026-11-20). Use inside a round track or whenever asked to attack a specific sub-circuit.
 ---
 
 # lever-proof
@@ -49,11 +49,9 @@ If the bound equals the deployed cost → CLOSED (state the bound).
     linear matroid parity (`tools/evo/lmp.c`) for pairing problems.
 - Cross-check every UNSAT / optimality claim with an independent encoding or solver (e.g. `codesat2.py`).
 
-## Rung 6 — heuristic search (only if bounds leave a gap; full method in `docs/EA_METHODS.md`)
-- EA / flip-graph / SA, GPU when possible, seeded with the deployed implementation and with independent seeds.
-- **Calibrate first** on an instance with a known optimum (e.g. GF(2^10) multiplier 39 → 33). An uncalibrated
-  null is weak and must be reported as such.
-- Report steps/flips/generations, best level, time series, and the distinct states reached.
+## Rung 6 — DISCONTINUED (user, 2026-11-20)
+No EA / flip-graph / SA / GPU walks. If rungs 3–5 leave a gap, record it as open (ceiling + why) and stop.
+Archive of the old method: `docs/EA_METHODS.md`. Proven gain patterns: `own-patch` skill.
 
 ## Rung 7 — deploy and verify
 - Prefer a generator/splice tool that re-applies on any base (`tools/evo/` pattern), not a

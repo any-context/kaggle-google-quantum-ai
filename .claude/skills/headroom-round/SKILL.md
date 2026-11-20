@@ -1,6 +1,6 @@
 ---
 name: headroom-round
-description: Run one round of the GQAI parallel headroom search — pick 2-5 open spots, brief one agent per spot, run them as a Workflow, collect gains/closures, update EVO_LOG and memory. Use when asked "伸びしろの箇所を探索して", "next round", "/loop" iterations, or to resume failed tracks.
+description: Run one round of parallel GQAI agents (one per spot) as a Workflow — own-patch audits of a new base, re-ports, exact proofs, public sweep — and record results. EA / GPU tracks are discontinued (2026-11-20). Use when asked for a multi-agent round or "伸びしろの箇所を探索して".
 ---
 
 # headroom-round
@@ -42,7 +42,7 @@ Tell the user the round number, tracks and expected duration in one short messag
 
 - **profile / premise check** of a new base (stage map, liveness, counts vs bounds) — run after every base move.
 - **bound + exact search** on one gadget family (lever-proof rungs 3–5).
-- **calibrated GPU walk** (flip graph / EA) — only after bounds leave a gap; always calibrate first.
+- **own-patch audit** of a new base (C/D/E/F/G patterns) and **re-port** of our patches — the proven gain sources.
 - **transplant / port** of own patches onto a new public base.
 - **public-sweep** (see that skill).
 - **architecture recon** (frontier-gap: what does the leader need per task) every few days.
