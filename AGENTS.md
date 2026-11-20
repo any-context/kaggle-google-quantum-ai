@@ -87,10 +87,11 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 
 ## 6. Current state (update when the base moves)
 
-- Base **P27** `build/sub/P27/` (staged, ACCEPT, not yet submitted): invsqrt maoxin123 acc7b9c8 + own final-tail port
-  (74,356.231, Q44); dqi ozertuu e208d350 + own 18 q889 retentions + own 16 GF(8) zero tests + goodpjw2008 swap-collapse
-  (static 366,030, Q890); chem Leo Tang loaders + manvenderraparia refit 6ef06081. CV default 28.24278.
-- Last submitted: P26, public 28.23937. LB top ≈ 31.7; reaching it needs ×1.42 (frontier-gap recon, run 31: invsqrt
+- Base **P28** `build/sub/P28/` (staged, ACCEPT, not yet submitted): P27 + manwithacat HW-31 19-Toffoli GF(2^6) inverse
+  leaf at 103 sites (dqi b7c1978a, static 365,927). invsqrt maoxin123 acc7b9c8 + own final-tail port (74,356.231, Q44); dqi
+  ozertuu e208d350 + own 18 q889 retentions + own 16 GF(8) zero tests + goodpjw2008 swap-collapse + HW-31; chem Leo Tang
+  loaders + manvenderraparia refit 6ef06081. CV default 28.24543.
+- Last submitted: P27, public 28.24277 (matched local). LB top ≈ 31.7; reaching it needs ×1.42 (frontier-gap recon, run 31: invsqrt
   is the likely carrier, −18..−20 %; DQI −8..−10 %; chem ≤ −5 %).
 - Gadget-level headroom is effectively exhausted on all three tasks. Open (best first): GF(2^12) multiplier < 42 ANDs
   (~3k copies, +0.28 %/AND; GF(4)-gauge walks and mu_4(6) ≤ 13 undecided); invsqrt new low-Q family with a cheap

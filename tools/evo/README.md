@@ -20,3 +20,18 @@ kmx text conversions (`kickmix.Circuit.from_file(kmb).to_file(x.kmx)`); circuit 
 
 Compile C: `gcc -O3 -march=native -o X X.c` (lmp needs pclmul); CUDA: `nvcc -O3 -o sflip4 sflip4.cu`.
 Read each file's header before use: several take positional args documented only there.
+
+## Added after round 39 (2026-11-20)
+
+| File | What | Origin |
+|---|---|---|
+| `trace3q.cpp` | trace2 + CSWAP, AND as idempotent factor sets: proves strictly more zero wires (closes conditional compute/HMR blocks). Use for leaf-port zero proofs | evo39 public-sweep |
+| `win.c` | DQI window census: cut at HMR/R/condition, canonical relabel, class x copies | evo39 dqi-window-ea |
+| `cover.c` | exact min #products for a depth-1 quadratic window (rank-2 cover of span); calibrated on GF(8) | evo39 dqi-window-ea |
+| `gscan.c` | per-gate reachable-value probe (always 0/1/=wire/=xor) on simulator shots | evo39 dqi-window-ea |
+| `rk1.c` | exact neighbourhood search: does a (K-1)-term bilinear algorithm share K-r products with a seed (calibrated over F_8) | evo39 gf24-mu8-ea |
+| `qcore.h`, `gpf.cuh` | plane finder for quadratic programs (alternating forms), CPU/GPU | evo39 gf12-quadratic-ea |
+| `chem_ga/ga.cu` + `ga_mode.inc` | island GA with block crossover on the exact matroid-parity oracle; first engine to re-find chem 189 from random | evo39 chem-island-ga |
+
+Calibration lesson (round 39): crossover was the missing ingredient for chem; flip walkers over F_8 and
+quadratic EAs at n >= 5 fail calibration, so their nulls are weak.

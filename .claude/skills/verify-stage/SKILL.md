@@ -29,7 +29,7 @@ static-cost rule and say so explicitly (P20, P26 precedent).
 
 ## 4. Stage
 ```bash
-.venv/bin/python src/common/make_submission.py --invsqrt <dir>/invsqrt.kmb --dqi <dir>/dqi.kmb --dfthcsos <dir>/dfthcsos --out build/sub/P<n>
+.venv/bin/python src/common/make_submission.py --invsqrt <dir>/invsqrt.kmb --dqi <dir>/dqi.kmb --dfthcsos <dir>/dfthcsos --out build/sub/P<n>/submission.zip
 ```
 Validator must print ACCEPT; the file must be named `submission.zip`. Keep `cv.log` next to it.
 Append to `submissions/registry.jsonl`: `{"id":"P<n>","ref":null,"public":null,"status":"ready","invsqrt":md5[:8],"dqi":...,"chem":...,"note":"parts + credits/licence + CV default + errors"}`; mark the old ready line `superseded`.
