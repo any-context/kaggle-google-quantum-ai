@@ -9,6 +9,9 @@ Ledger: `notes/GEN_LEDGER.md`; work notes: `build/gen/gen-dqi/NOTES.md`. Run fro
 | `python -m gen_dqi.build --out X.kmb --no-pass --no-reroll` | file A 2c043a9a |
 | `python -m gen_dqi.build --out X.kmb --reroll LABEL` | same circuit, a different draw (INFO_TAG `reroll:LABEL`) |
 | `python -m gen_dqi.build --base syed --out X.kmb [--work DIR]` | **prize-eligible route**: Syed v12 DQI built from source (7cbe8ecf) -> ThemBones exact retained products (d19eebb3) -> our `leaf19` + `measure_first` = **a69eb953** (Q889, static 383,583), ~75 s, 6.3 GB RSS (see below) |
+| `python -m gen_dqi.build --base mliston --out X.kmb [--work DIR] [--no-sandbox]` | **prize-eligible route, best so far**: mliston's 32.30740 DQI compiler (Syed v12 source + their extensions, vendored `build/gen/vendor/mliston_dqi`) rebuilt in bubblewrap from a temp copy (3c03fa53, Q889, static 333,684, ~170 s, 1 core) -> our `leaf19` (4 sites) + `measure_first` (1 site) = **db78cc48** (static 333,679; default 3.13731e11, 0 errors on default + salts 1-3) |
+| `python -m gen_dqi.tests.test_mliston [--full]` | vendor manifest, provisioning hash checks, strict-variant flags; `--full`: fresh rebuild == 3c03fa53 and passes == db78cc48 |
+| `python -m gen_dqi.tools.same_seed A.kmb B.kmb --seeds 1 2 3` | official DQI verifier with explicit `--seed` on each file (same-seed comparison; run under the verifier lock) |
 | `python -m gen_dqi.build --base syed --stage raw --no-pass --out X.kmb` | Syed's own output only (7cbe8ecf) |
 | `PYTHONPATH=../data/kickmix python -m gen_dqi.tests.test_syed [--full]` | our block simulator vs kickmix (300 random circuits); leaf20 == leaf19 exhaustively (64 inputs x all outcomes, phase); leaf19 pass on synthetic circuits + refusals; `--full`: build == a69eb953 |
 | `python -m gen_dqi.tools.stage_profile X.kmb ...` | static Toffoli-like per '@enter/@exit' stage (TB files carry tags; Syed's do not) |
@@ -62,3 +65,18 @@ qcc-c44-five-helper-release-sources (Apache-2.0, co-credited authors in the CRED
 The code in this package is our own, except the vendored, credited generator sources it runs from temp copies
 (Syed Asad Ali v12 DQI builder; ThemBones dqi_pp tools; shade012 driver; all Apache-2.0). `templates/leaf19_template.txt` is the
 HW-31 19-Toffoli leaf block (manwithacat, Apache-2.0); `templates/leaf20_template.txt` is the leaf Syed's builder emits.
+
+## The mliston route (`--base mliston`, `base_mliston.py`)
+
+- Source: Kaggle dataset mliston/vqcc-milestone-generators-32-30740, `generators/dqi/` (Apache-2.0), vendored unchanged
+  (`build/gen/vendor/mliston_dqi/kit`, MANIFEST.sha256, VENDOR.txt). We never run the kit's own launcher; `base_mliston`
+  replicates its provisioning (copy repo, restore `source.zip`, link `data/`, check kit.json hashes, provision
+  code/src/home) and runs the frozen entry with `python -I -B`, `env -i`, inside bwrap (no network, read-only root,
+  private /tmp -- the kit writes /tmp/conf_build -- ~/.kaggle and ~/.ssh masked).
+- Inputs (strace): kit code, the Syed v12 archive 49e2b331, the official kickmix.so and DQI verifier, three data files
+  made by the kit's own published scripts. No public circuit is read. Caveat: the kernel tables `ja_terms.py` /
+  `jb_terms.py` (J_A 186 ANDs, J_B 173 ANDs) were decoded by mliston from Syed's compiled v13 DQI circuit;
+  `base_mliston.build(kernels=False)` builds without them (+464 static, see build/gen/gen-dqi-mliston/NOTES.md).
+- `kernels=False` and `tag_hook=True` (stage INFO_TAGs, `tools/mliston_tag_hook.py`) are analysis/strict variants; only
+  the default build is checked against 3c03fa53.
+- `tb_retain(src, work, affine=False)`: ThemBones exact retention (shade012 driver) on any of our outputs (-2 on mliston).

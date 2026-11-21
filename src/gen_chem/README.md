@@ -82,6 +82,34 @@ marculera ("plans priced by matroid parity", notebook text), maoxin123 (block/re
 danishlynxthembones (`chem_own_engine.py` docstring: cells, relations, features, pairing), almondlabs (recompiled
 loaders as a reference count). The bit5 xor bit6 helper structure is read from the words themselves.
 
+## Vendored ThemBones loader tools under dziyanavalenta's deterministic driver (`dziy_loaders.py`, 2026-11-22)
+
+    flock -w 7200 /tmp/claude-1000/heavy1b.lock bash -c "ulimit -v 8388608; cd src && ../.venv/bin/python -m \
+        gen_chem.dziy_loaders WORDS.npz SUB.npz OUT --cores '12 13 14 15 16 17 18 19 20 21 22 23'"   # ~22 min
+    .venv/bin/python src/gen_chem/build.py --target p31 --words p31 --loaders dziy \
+        --reuse-weights build/sub/P31/pf/dfthcsos/submission.npz --out OUT [--dziy-run EARLIER/run]
+    .venv/bin/python src/gen_chem/tests/test_dziy_loaders.py [--run]
+
+- Source: Kaggle dataset dziyanavalenta/q2026-v154-chemistry-generator (Apache-2.0), vendored unmodified in
+  `build/gen/vendor/dziy_chem/` (MANIFEST.sha256, VENDOR.txt): 303 ThemBones chem tools (byte-identical to the
+  ThemBones generators dataset), dziy's 757/exact driver (generate_exact.sh, assemble_exact.py, check_loader.py,
+  PATCHES.md), licences, and the ThemBones s108 table for the reproduction check. Not vendored: their numba/llvmlite
+  wheels and kickmix.so (we use our numba 0.67 on hy3d-venv python 3.11 for generation, data/kickmix for checks).
+- `dziy_loaders.py` re-implements setup_exact.sh's patches P1-P6, P8 on a scratch copy (asserted counts), copies the
+  driver with 3 textual changes, runs it with VERIFY=0. No circuit, plan or loader blob is read: inputs are the
+  words (angle_words, tree_edges, U's shape) and, for assembly only, the weights npz.
+- Routes (fixed scans and seeds): k0 group engine with C-4 closure; 30-output loaders r58 vpad + chem_c3_bsrun.sh
+  (basis search, stage A, R62 bilin, S5); wired loaders chem_c4_loader2.sh (C4_DROP=1, 7 pair scans, 4 annealer seeds
+  x 300,000 steps). Pick = fewest static Toffolis among candidates checked on every address.
+- Measured on the P31 words (goodpjw2008 table): 3493/pass (k0 267, 30-output 252, 24-output 223, 23-output 219),
+  chem 256,258,490.043 with the P31 weights (P31 maoxin loaders 3375/pass, 251,774,061.476; our loader_compile 3709,
+  264,467,274.538). Details: `build/gen/gen-chem-dziy/NOTES.md`.
+- With TB's own dead-word lever (chem_c4_chain.sh '13:dead23 14:dead23' and '8:dead23 9:plain24', not part of the
+  published route): 3487/pass, chem 256,030,468.251 (commands in the notes; not yet a dziy_loaders mode).
+
+Credits: team ThemBones (Danish Ali, danishlynxthembones): the loader tools; Quantum 2026 / Diana (dziyanavalenta):
+the deterministic driver and patch set; numba (BSD-2) at run time. All Apache-2.0 except numba.
+
 ## Open
 
 - **The compiled loaders are not yet as cheap as the pinned ones** (see the notes). Next step: a relation engine

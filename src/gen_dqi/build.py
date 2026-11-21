@@ -12,6 +12,8 @@
 --pass     own passes on file A, in order (default: measure_first = P30's rewrite).
 --reroll   re-roll label appended last as INFO_TAG 'reroll:<label>' (default r46zd20Aa = the gift ticket; with the
            default pass this reproduces P30's dqi 52ba9691 byte for byte). --no-reroll writes file A + passes.
+--base     mliston: mliston's 32.30740 DQI compiler (Syed v12 source + their extensions) built from the vendored kit
+           in a bwrap sandbox (base_mliston -> 3c03fa53, Q889), then our passes (default leaf19, measure_first). No re-roll.
 --base     syed: Syed Asad Ali v12 DQI built from source (base_syed: Syed build.sh -> 7cbe8ecf, then ThemBones
            exact retained products -> d19eebb3), then our passes (default leaf19, measure_first). No re-roll.
 Output: binary kmb (own writer, same bytes as kickmix's format v2). Prints sha256 / md5 and static counts.
@@ -28,7 +30,7 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = 'gen_dqi'
 
-from . import base_syed, base_tb901, kmb as K, ticket as T  # noqa: E402
+from . import base_mliston, base_syed, base_tb901, kmb as K, ticket as T  # noqa: E402
 from .passes import PASSES  # noqa: E402
 
 P30_DQI = dict(sha256='52ba96918ad30d74024d8c11ca948e9d63c9ec764787de6c1c3fdfa12a13d595',
@@ -38,7 +40,7 @@ P30_DQI = dict(sha256='52ba96918ad30d74024d8c11ca948e9d63c9ec764787de6c1c3fdfa12
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out')
-    ap.add_argument('--base', default='tb901', choices=['tb901', 'syed'])
+    ap.add_argument('--base', default='tb901', choices=['tb901', 'syed', 'mliston'])
     ap.add_argument('--work', default=str(base_syed.REPO / 'build/gen/gen-dqi-syed/stages'))
     ap.add_argument('--stage', default='retained', choices=['raw', 'retained'])
     ap.add_argument('--source', default='ticket', choices=['ticket', 'chain'])
@@ -48,6 +50,7 @@ def main(argv=None):
     ap.add_argument('--reroll', default=base_tb901.TICKET_LABEL)
     ap.add_argument('--no-reroll', action='store_true')
     ap.add_argument('--report')
+    ap.add_argument('--no-sandbox', action='store_true', help='mliston: run the kit without bubblewrap')
     ap.add_argument('--inventory', action='store_true')
     a = ap.parse_args(argv)
     if a.inventory:
@@ -60,7 +63,14 @@ def main(argv=None):
     if not a.out:
         ap.error('--out is required')
     t0 = time.time()
-    if a.base == 'syed':
+    if a.base == 'mliston':
+        work = Path(a.work) if a.work != ap.get_default('work') else base_syed.REPO / 'build/gen/gen-dqi-mliston/work'
+        src = base_mliston.build(work, sandbox=not a.no_sandbox)
+        k = K.read(str(src))
+        info = dict(base='mliston', source=str(src), source_sha256=base_mliston.sha256(src))
+        default_passes = ['leaf19', 'measure_first']
+        a.no_reroll = True if a.reroll == base_tb901.TICKET_LABEL else a.no_reroll
+    elif a.base == 'syed':
         src = base_syed.build(Path(a.work), stage=a.stage)
         k = K.read(str(src))
         info = dict(base='syed', stage=a.stage, source=str(src), source_sha256=base_syed.sha256(src))

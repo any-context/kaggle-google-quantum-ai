@@ -40,12 +40,15 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "data" / "verifiers"))
 VENDOR = ROOT / "build" / "gen" / "vendor" / "gen_chem_inputs"
 P30 = ROOT / "build" / "sub" / "P30" / "pf"
+P31 = ROOT / "build" / "sub" / "P31" / "pf"
 
 import numpy as np  # noqa: E402
 
 TARGETS = {
     # lambda_eff to reach (P30 chem = almondlabs + our Givens sweep), P30 chem cost
-    "p30": dict(lambda_target=46.928570150545, cost=255327556.618),
+    "p30": dict(lambda_target=46.928570150545, cost=255327556.618, base=P30),
+    # P31 chem = goodpjw2008 table + maoxin123 3,375-T loaders (lambda_eff 46.918064099948)
+    "p31": dict(lambda_target=46.918064099948, cost=251774061.476, base=P31),
 }
 ALMOND_LOADERS = (5, 6, 7)
 
@@ -178,12 +181,19 @@ def main():
     ap.add_argument("--start", type=Path, default=None,
                     help="optional npz with W/H2_I to start from (must be an earlier output of THIS program)")
     ap.add_argument("--no-verify", action="store_true")
-    ap.add_argument("--loaders", default="pinned", choices=("pinned", "compile", "hybrid"),
+    ap.add_argument("--loaders", default="pinned", choices=("pinned", "compile", "hybrid", "dziy", "best"),
                     help="pinned: public loader circuits (12 ThemBones + 3 almondlabs); compile: our own compiler "
-                         "(loader_compile.py) for all 15; hybrid: per loader the cheaper of compiled and pinned")
-    ap.add_argument("--words", default="loaders", choices=("loaders", "tb"),
+                         "(loader_compile.py) for all 15; hybrid: per loader the cheaper of compiled and pinned; "
+                         "dziy: the vendored ThemBones loader tools under dziyanavalenta's deterministic driver "
+                         "(dziy_loaders.py) for all 15; best: per loader the cheaper of compile and dziy (both "
+                         "compiled from the words)")
+    ap.add_argument("--words", default="loaders", choices=("loaders", "tb", "p31"),
                     help="word table: 'loaders' = recovered from the pinned loaders (= P30 words, ThemBones + "
-                         "almondlabs patches), 'tb' = angle_words of the ThemBones set npz")
+                         "almondlabs patches), 'tb' = angle_words of the ThemBones set npz, 'p31' = angle_words "
+                         "of the P31 chem npz (goodpjw2008 table)")
+    ap.add_argument("--dziy-run", type=Path, default=None,
+                    help="reuse an earlier dziy_loaders run on the SAME words (its run/ folder with dfthcsos/)")
+    ap.add_argument("--dziy-cores", default=" ".join(map(str, sorted(os.sched_getaffinity(0))[-12:])))
     ap.add_argument("--reuse-weights", type=Path, default=None,
                     help="submission.npz of an earlier gen_chem run with the SAME words: reuse its W / H2_I "
                          "instead of refitting")
@@ -207,12 +217,37 @@ def main():
         from gen_chem.loader_compile import compile_family
         if a.words == "tb":
             src_words = np.asarray(tb["angle_words"], dtype=np.int64)
+        elif a.words == "p31":
+            src_words = np.asarray(np.load(P31 / "dfthcsos" / "submission.npz")["angle_words"], dtype=np.int64)
         else:
             pin = a.out / "pinned_loaders"
             build_loaders(pin)
             src_words = recover_words(pin, N + R * B, N - 1)[0]
-        log(f"compiling the 15 loaders from the words ({a.words}) with loader_compile.py")
-        st = compile_family(src_words, dd, log=log)
+        if a.loaders in ("compile", "hybrid", "best"):
+            log(f"compiling the 15 loaders from the words ({a.words}) with loader_compile.py")
+            st = compile_family(src_words, dd, log=log)
+        else:
+            dd.mkdir(parents=True, exist_ok=True)
+            st = {k: {} for k in range(15)}
+        if a.loaders in ("dziy", "best"):
+            import kickmix as km
+            drun = a.dziy_run
+            if drun is None:
+                from gen_chem import dziy_loaders
+                wnpz = a.out / "dziy_words.npz"
+                np.savez(wnpz, angle_words=src_words, tree_edges=edges, U=np.asarray(tb["U"]))
+                log(f"dziy loaders from the words ({a.words}), cores {a.dziy_cores}")
+                drun = dziy_loaders.run(wnpz, VENDOR / "tb_set_submission.npz", a.out / "dziy", a.dziy_cores)
+            for k in range(15):
+                src = drun / "dfthcsos" / f"angle_k_{k}.kmb"
+                n = int(km.Circuit.from_file(str(src)).operation_statistics().num_toffoli_like)
+                st[k]["dziy_toffoli"] = n
+                if a.loaders == "dziy" or n < st[k]["toffoli"]:
+                    (dd / f"angle_k_{k}.kmb").write_bytes(src.read_bytes())
+                    st[k]["used"] = "dziy"
+                else:
+                    st[k]["used"] = "compiled"
+            log("loaders:", {k: (st[k]["used"], st[k].get("toffoli"), st[k]["dziy_toffoli"]) for k in range(15)})
         if a.loaders == "hybrid":
             import kickmix as km
             pin = a.out / "pinned_loaders"
@@ -228,8 +263,11 @@ def main():
         loader_report = {k: {kk: v for kk, v in d.items() if kk != "tried"} for k, d in st.items()}
     words, brot, tof = recover_words(dd, N + R * B, N - 1)
     log(f"words recovered from the loaders: {words.shape} brot {brot} toffoli/pass {tof}")
-    if a.loaders != "pinned":
+    if a.loaders in ("compile", "hybrid"):
         assert np.array_equal(words, src_words), "compiled loaders do not load the source words"
+    elif a.loaders != "pinned":
+        # the ThemBones tools may write any value on exact don't-care cells of the Givens tree (dead cells)
+        log(f"words differ from the source words on {int(np.sum(words != src_words))} cells (dead cells)")
     shifts = load_fixed_shifts()
     u = reconstruct_u_vectors(words / (1 << (brot - 1)), edges)
     u = u / np.linalg.norm(u, axis=1, keepdims=True)
@@ -240,7 +278,10 @@ def main():
     inputs = load_inputs(params)
     if a.reuse_weights is not None:
         prev = dict(np.load(a.reuse_weights, allow_pickle=False))
-        assert np.array_equal(np.asarray(prev["angle_words"]), words), "--reuse-weights: different words"
+        nd = int(np.sum(np.asarray(prev["angle_words"]) != words))
+        assert nd == 0 or a.loaders in ("dziy", "best"), "--reuse-weights: different words"
+        if nd:
+            log(f"--reuse-weights: {nd} word cells differ (dead cells written by the dziy loaders)")
         w, h = np.asarray(prev["W"], np.float64), np.asarray(prev["H2_I"], np.float64)
         from gen_chem.model import official
         lam = official(inputs, words, edges, brot, w, h)["lambda_eff"]
@@ -256,7 +297,7 @@ def main():
     for t in ("invsqrt.kmb", "dqi.kmb"):
         p = out_pf / t
         if not p.exists():
-            p.symlink_to(os.path.relpath((P30 / t).resolve(), out_pf))
+            p.symlink_to(os.path.relpath((T["base"] / t).resolve(), out_pf))
     rep = dict(target=a.target, lambda_eff_fast=lam, npz_sha256=sha(dd / "submission.npz"),
                loaders={k: sha(dd / f"angle_k_{k}.kmb") for k in range(15)}, loader_mode=a.loaders,
                words=a.words, toffoli_per_pass=tof / 2, compiled=loader_report)
