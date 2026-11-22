@@ -22,6 +22,8 @@ flock /tmp/claude-1000/dqi_verify.lock bash -c "ulimit -v 12582912; .venv/bin/py
   Default draw = the public LB draw; multi-salt mean is a sanity check only (lineage errors are intrinsic, ~0.34/draw).
 - Every run lands in `build/cv/ledger.jsonl`.
 
+Chem Eq. 72 check (extra, not scored): add `--chem-xor` to the dfthcsos run and record the verdict (FULL_XOR_OK / FULL_XOR_FAIL) in cv.log and the registry note. Exact proof: `tools/chem/angle_xor_check.py`. The 900-Q DQI needs `ulimit -v 16777216`.
+
 ## 3. Adoption rule
 Adopt if: all parts PASS, static cost strictly lower on the changed part(s), DQI same-seed errors not worse,
 CV default ≥ base. If CV default is lower only by the draw lottery while static cost is lower, adopt by the
