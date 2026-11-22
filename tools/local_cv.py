@@ -17,7 +17,11 @@ Every run appends one JSON line per (portfolio, benchmark, salt) to the ledger
 
 Usage:
     tools/local_cv.py PORTFOLIO [--salts s1 s2 ...] [--default-salt] [--tasks invsqrt dqi dfthcsos]
-                      [--dqi-workers 12] [--tag NAME]
+                      [--dqi-workers 12] [--tag NAME] [--chem-xor]
+
+`--chem-xor` adds an extra, NON-scoring report: tools/chem_xor_check.py tests every dfthcsos ANGLE_k on
+z values off the verifier's forward/reverse chain (paper Eq. 72, forum topic 760938). It never changes
+the score above; it prints FULL_XOR_OK / FULL_XOR_FAIL and writes a "chem_xor" ledger line.
 """
 from __future__ import annotations
 
@@ -119,6 +123,24 @@ def geometric_mean(ratios: list[float]) -> float:
     return math.exp(sum(math.log(r) for r in ratios) / len(ratios))
 
 
+def chem_xor_report(family: Path, tag: str, file_id: str, ledger: Path) -> dict:
+    """Extra report, not part of the score: full XOR-oracle check of the ANGLE_k family."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from chem_xor_check import check_family  # noqa: PLC0415
+
+    r = check_family(family, verbose=False)
+    t = r.get("totals", {})
+    print(f"  chem-xor  (extra, not scored) {r['verdict']}: shots={t.get('shots')} bad={t.get('bad_shots')} "
+          f"wrong_bits={t.get('wrong_bits')} dirty={t.get('dirty_shots')} phase={t.get('phase_shots')} "
+          f"loaders_failing={r.get('loaders_failing')} wall={r['wall_s']}s")
+    entry = {"kind": "chem_xor", "tag": tag, "file_sha256": file_id, "verdict": r["verdict"],
+             "totals": t, "loaders_failing": r.get("loaders_failing"), "seed": r["seed"],
+             "error": r.get("error"), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    with open(ledger, "a") as fh:
+        fh.write(json.dumps(entry, default=str) + "\n")
+    return r
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("portfolio", type=Path)
@@ -132,6 +154,8 @@ def main() -> int:
     ap.add_argument("--dqi-workers", type=int, default=12)
     ap.add_argument("--tag", default=None, help="label stored in the ledger")
     ap.add_argument("--ledger", type=Path, default=LEDGER)
+    ap.add_argument("--chem-xor", action="store_true",
+                    help="extra non-scoring report: full Eq. 72 XOR check of dfthcsos (tools/chem_xor_check.py)")
     a = ap.parse_args()
 
     with tempfile.TemporaryDirectory(prefix="cv_") as tmpdir:
@@ -164,6 +188,9 @@ def main() -> int:
                     extra = f" lambda_eff={rep.get('lambda_eff')}"
                 print(f"  {t:9s} salt={r['salt']:<18} {r['status']:5} cost={r['cost']!s:<22} "
                       f"ratio={r['ratio']!s:<20} Q={rep.get('num_qubits')} wall={r['wall_s']}s{extra}")
+
+        if a.chem_xor and "dfthcsos" in a.tasks:
+            chem_xor_report(targets["dfthcsos"], tag, ids["dfthcsos"], a.ledger)
 
     # Summary: default-draw score and expected score over all draws (mean cost per task).
     def score_from(costs: dict[str, float]) -> float | None:

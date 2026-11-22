@@ -49,6 +49,9 @@ TARGETS = {
     "p30": dict(lambda_target=46.928570150545, cost=255327556.618, base=P30),
     # P31 chem = goodpjw2008 table + maoxin123 3,375-T loaders (lambda_eff 46.918064099948)
     "p31": dict(lambda_target=46.918064099948, cost=251774061.476, base=P31),
+    # P32 candidate chem = maoxin123 3,357-T loaders + prvsiyan table refit by goodpjw2008 (lambda_eff 46.917982145460)
+    "p32": dict(lambda_target=46.917982145460, cost=251089557.508,
+                base=ROOT / "build" / "gen" / "p32-chem" / "pf_pub"),
 }
 ALMOND_LOADERS = (5, 6, 7)
 
@@ -181,7 +184,10 @@ def main():
     ap.add_argument("--start", type=Path, default=None,
                     help="optional npz with W/H2_I to start from (must be an earlier output of THIS program)")
     ap.add_argument("--no-verify", action="store_true")
-    ap.add_argument("--loaders", default="pinned", choices=("pinned", "compile", "hybrid", "dziy", "best"),
+    ap.add_argument("--family", type=Path, default=None,
+                    help="with --loaders family: copy the 15 angle_k_*.kmb/.kmx of this directory (binary kmb) "
+                         "and use the words they load (public circuits: not eligible, score use only)")
+    ap.add_argument("--loaders", default="pinned", choices=("pinned", "compile", "hybrid", "dziy", "best", "family"),
                     help="pinned: public loader circuits (12 ThemBones + 3 almondlabs); compile: our own compiler "
                          "(loader_compile.py) for all 15; hybrid: per loader the cheaper of compiled and pinned; "
                          "dziy: the vendored ThemBones loader tools under dziyanavalenta's deterministic driver "
@@ -213,6 +219,18 @@ def main():
     loader_report = {}
     if a.loaders == "pinned":
         build_loaders(dd)
+    elif a.loaders == "family":
+        import kickmix as km
+        from dfthcsos.scoreinfra.circuits import read_circuit_family
+        assert a.family is not None, "--loaders family needs --family DIR"
+        dd.mkdir(parents=True, exist_ok=True)
+        for k, c in enumerate(read_circuit_family(a.family)):
+            src = a.family / f"angle_k_{k}.kmb"
+            if src.exists():  # binary kmb: keep the bytes
+                (dd / f"angle_k_{k}.kmb").write_bytes(src.read_bytes())
+            else:
+                c.to_file(str(dd / f"angle_k_{k}.kmb"), format="kmb")
+        log("family loaders copied from", a.family, {k: sha(dd / f"angle_k_{k}.kmb")[:8] for k in range(15)})
     else:
         from gen_chem.loader_compile import compile_family
         if a.words == "tb":
@@ -265,7 +283,7 @@ def main():
     log(f"words recovered from the loaders: {words.shape} brot {brot} toffoli/pass {tof}")
     if a.loaders in ("compile", "hybrid"):
         assert np.array_equal(words, src_words), "compiled loaders do not load the source words"
-    elif a.loaders != "pinned":
+    elif a.loaders not in ("pinned", "family"):
         # the ThemBones tools may write any value on exact don't-care cells of the Givens tree (dead cells)
         log(f"words differ from the source words on {int(np.sum(words != src_words))} cells (dead cells)")
     shifts = load_fixed_shifts()

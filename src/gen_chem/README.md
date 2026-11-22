@@ -110,6 +110,15 @@ loaders as a reference count). The bit5 xor bit6 helper structure is read from t
 Credits: team ThemBones (Danish Ali, danishlynxthembones): the loader tools; Quantum 2026 / Diana (dziyanavalenta):
 the deterministic driver and patch set; numba (BSD-2) at run time. All Apache-2.0 except numba.
 
+## Refit on any loader family (`--loaders family`, 2026-11-23)
+
+    .venv/bin/python src/gen_chem/build.py --target p32 --loaders family --family DIR/dfthcsos \
+        --start DIR/dfthcsos/submission.npz --max-minutes 50 --out OUT
+
+Copies the 15 loaders of DIR (binary kmb bytes kept), recovers their words and refits W / H2_I from `--start`.
+Public loaders and a public start table: score use only, not prize-eligible. On the goodpjw2008 33.17029 table
+(maoxin123 3,357-T loaders) the refit does not move lambda_eff (46.917982145460; build/gen/p32-chem/NOTES.md).
+
 ## Open
 
 - **The compiled loaders are not yet as cheap as the pinned ones** (see the notes). Next step: a relation engine

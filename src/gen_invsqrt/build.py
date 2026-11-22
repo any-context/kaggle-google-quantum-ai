@@ -13,6 +13,8 @@
           knobs via --params (JSON file) and --set KEY=JSON (dotted keys go into nested dicts, e.g.
           --set env.FCGEN='"7,3,0"' --set cfg.cap=40); see base_tb39.DEFAULT_PARAMS / DEFAULT_ENV.
           --own-width-step [JSON]: TB emit, then our own width step (passes/width_step.py) instead of TB's.
+          dziy155: Diana / Quantum 2026 v155 (b4ba2126, 62,993.55) = tb39 with her m9 device + her affine carry
+          and dial rewrites (base_dziy155.build_dziy155; vendored data in build/gen/vendor/dziy_isr155).
 --pass    run a registered pass (gen_invsqrt.passes) on the listed stages (stage scope) or the whole circuit.
 The output is always written as binary kmb through kickmix.
 """
@@ -120,10 +122,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True)
     ap.add_argument('--stage', action='append', default=[])
-    ap.add_argument('--base', choices=('p28', 'k6', 'tb39'), default='p28')
+    ap.add_argument('--base', choices=('p28', 'k6', 'tb39', 'dziy155'), default='p28')
     ap.add_argument('--params', help='tb39: JSON file of build_tb39 params')
     ap.add_argument('--set', dest='sets', action='append', default=[], help='tb39: KEY=JSON param override')
     ap.add_argument('--keep', help='tb39: keep the work root here')
+    ap.add_argument('--lend29', action='store_true',
+                    help='dziy155: build the base with the LEND29 source edits (Almond Labs idea, mliston x0g8)')
+    ap.add_argument('--own', action='store_true',
+                    help='dziy155: own m9 device (data/dziy155_m9dev.json) and own LP angles instead of her stored data')
     ap.add_argument('--own-squeeze', nargs='?', const='{}', default=None, metavar='JSON',
                     help='tb39: disable ThemBones\' service squeeze, run ours (passes/squeeze.py) after the post-chain')
     ap.add_argument('--own-width-step', nargs='?', const='{}', default=None, metavar='JSON',
@@ -145,6 +151,15 @@ def main(argv=None):
         r = build_tb39(out, parse_sets(a.sets, params), keep=a.keep)
         print(f"tb39 -> {out} sha256 {r['sha256']}" + ('  (== ThemBones c639a045)' if r['identical'] else '')
               + f"  wires {r['wires']} carry {r['carry']} proof {r.get('proof_pass')}")
+        if a.report:
+            Path(a.report).write_text(json.dumps(r, indent=1, default=str) + '\n')
+        return
+    if a.base == 'dziy155':
+        from .base_dziy155 import build_dziy155
+        params = json.loads(Path(a.params).read_text()) if a.params else {}
+        r = build_dziy155(out, keep=a.keep, params=parse_sets(a.sets, params), lend29=a.lend29, own=a.own)
+        print(f"dziy155{'+lend29' if a.lend29 else ''}{'+own' if a.own else ''} -> {out} sha256 {r['sha256']}"
+              + ('  (== Diana v155 b4ba2126)' if r['identical'] else ''))
         if a.report:
             Path(a.report).write_text(json.dumps(r, indent=1, default=str) + '\n')
         return
