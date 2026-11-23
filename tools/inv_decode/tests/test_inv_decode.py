@@ -6,6 +6,8 @@ sys.path.insert(0, str(HERE.parent))
 import numpy as np
 from span import Sampler, Basis
 import wordfit
+import lineage
+import divreg
 
 HDR = [f'APPEND_TO_REGISTER q{i} r0' for i in range(22)] + ['REGISTER r0 "x"']
 
@@ -35,5 +37,23 @@ def test_wordfit():
     assert rms < 1e-6 and all(abs(W[i] - 2 ** i) < 1e-6 for i in range(4)), (W, rms)
     os.unlink(p)
 
+def test_lineage_gf2():
+    rng = np.random.default_rng(5)
+    B = rng.integers(0, 2 ** 63, (5, 4), dtype=np.uint64)            # 5 random 256-bit generators
+    piv = lineage.rref(list(B) + [B[0] ^ B[1]])                       # dependent row is dropped
+    assert len(piv) == 5
+    inside = B[2] ^ B[3] ^ B[4]
+    outside = rng.integers(0, 2 ** 63, 4, dtype=np.uint64)
+    m = lineage.member(piv, np.vstack([inside, outside, B[0]]))
+    assert list(m) == [True, False, True], m
+
+def test_divreg_fit():
+    # a binary register with weights 2^3, 2^5, -2^7 plus a constant is recovered exactly
+    rng = np.random.default_rng(1)
+    P = rng.integers(0, 2, (3, 50000)).astype(bool)
+    t = 8 * P[0] + 32 * P[1] - 128 * P[2] + 1000
+    c, rms, sd = divreg.fit_weights(P, t.astype(np.int64), [0, 1, 2], np.ones(50000, bool), nsamp=20000)
+    assert rms < 1e-6 and np.allclose(c, [8, 32, -128, 1000]), (c, rms)
+
 if __name__ == '__main__':
-    test_affine_span(); test_wordfit(); print('inv_decode tests PASS')
+    test_affine_span(); test_wordfit(); test_lineage_gf2(); test_divreg_fit(); print('inv_decode tests PASS')

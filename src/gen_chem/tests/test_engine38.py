@@ -47,6 +47,52 @@ def test_cutsearch_binary():
     assert Path(b).exists()
 
 
+def _rank(vs):
+    return rt.span_of(vs).dim()
+
+
+def test_cutsearch2_reference():
+    """cutsearch2 (64-bit projection filter + exact 128-bit test, threads) == a Python reference on random
+    instances: hits of the lowest chunk with any hit, rank_Z < rank_W and rank_Z <= N - 2 (on real windows the
+    trivial relation u . u = u gives rank_W <= N - 1, so the second condition is implied there)."""
+    import struct
+    import subprocess
+    b = e38.cutsearch2_bin()
+    rng = random.Random(7)
+    for zb in (12, 14, 70):
+        N, G, lch = 12, 9, 4
+        D = [[rng.getrandbits(zb) for _ in range(N)] for _ in range(G)]
+        E = [[rng.getrandbits(100) for _ in range(N)] for _ in range(G)]
+        buf = [struct.pack("<iiiiq", N, G, 3, lch, 1 << G)]
+        for k in range(G):
+            for j in range(N):
+                x, y = D[k][j], E[k][j]
+                buf.append(struct.pack("<QQQQ", x & (2 ** 64 - 1), x >> 64, y & (2 ** 64 - 1), y >> 64))
+        out = subprocess.run([b], input=b"".join(buf), capture_output=True, check=True).stdout.split()
+        got = [int(t) for t in out[:-2]]
+        ref = {}
+        for t in range(1, 1 << G):
+            g = t ^ (t >> 1)
+            cz, cw = [0] * N, [0] * N
+            for k in range(G):
+                if g >> k & 1:
+                    for j in range(N):
+                        cz[j] ^= D[k][j]
+                        cw[j] ^= E[k][j]
+            rz = _rank(cz)
+            if rz < _rank(cw) and rz <= N - 2:
+                ref.setdefault(t >> lch, []).append(t)
+        want = ref[min(ref)] if ref else []
+        assert got == want, (zb, got[:5], want[:5])
+
+
+def test_dense_anchors():
+    q2 = e38.q2_pairs()
+    av = e38.choose_anchors_dense(q2, 5)
+    free = [v for _, v in rt.free_h()]
+    assert e38.quad_span(free + av).dim() == 35 + 8 * 5 + 10      # the bound 35 + 8a + a(a-1)/2
+
+
 def test_full_k1():
     from gen_chem import dewire as dw, xor_family as xf
     words = np.load(NPZ)["angle_words"]
@@ -62,6 +108,8 @@ def test_full_k1():
 if __name__ == "__main__":
     test_q2()
     test_cutsearch_binary()
+    test_cutsearch2_reference()
+    test_dense_anchors()
     test_tensor_and_decomposition()
     if "--full" in sys.argv:
         test_full_k1()

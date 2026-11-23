@@ -263,5 +263,23 @@ Input: only `angle_words` and the slot k (no public loader circuit or product pl
 | `Scheduler2` | Q2, cuts, early products (inside W1), late products with targeted one-AND cosets and subspace-Belady releases; end: temporary ANDs over the free functions where the last caches are not quadratic in the rest |
 
 Toffolis = 4 low' ANDs + 144 creations + P products + 2-AND extras + end temps. Measured and notes:
-`build/gen/gen-chem-engine/NOTES.md`. Ideas learned from the structure of maoxin123's public P32 loaders (3|8 split,
+`build/gen/gen-chem-engine/NOTES.md`.
+
+### v3 (`--v3`, 2026-11-24, build/gen/chem-minrank/NOTES.md)
+
+    cd src && ../.venv/bin/python -u -m gen_chem.engine38 WORDS.npz K OUT.kmb --v3 [--csteps2 32] [--threads 10] \
+        [--junk J] [--dense 5] [--cache STEER.pkl] [--json R]
+
+- Exact single-AND cut search `csrc/cutsearch2.c` (Steer `search="gray2"`): Gray code over the whole u-space
+  W / const (<= 62 generators), pthreads, chunked and deterministic (every chunk up to the lowest hit chunk is
+  examined); test = 64-bit projection filter (rank never rises under projection, so no hit is lost) + exact
+  rank_Z < rank_W on 128-bit columns. At most 2^csteps2 steps per cut; when none is found a junk AND (one product
+  outside Z: |W| + 1 and codim Z - 1) is added instead of a 2-AND cut, and junk is measured out again
+  (W := W cap (free + Q2 + D)) as soon as the search is linear or the cap is near.
+- End side: `choose_anchors_dense` (5 dense Q2 combinations, formed by CX on the Q2 qubits, dim Quad(free + A) =
+  35 + 8a + a(a-1)/2) kept through the schedule, then `final_release_tower`: closure U of free + A under
+  "window cap Quad(U)", release the complement and then level by level: no end temporaries.
+- `--cache`: pickle of the decomposition and the steered first window (schedule options can be re-run in seconds).
+- Default late count is now P - 26 (k1: 71 as before; wired slots with P = 78: 52).
+- `Decomposer(zw_pot=, zw_deficit=)`: optional lookahead among zero-waste pieces (k1 stays at P = 97). Ideas learned from the structure of maoxin123's public P32 loaders (3|8 split,
 first window = quadratics + steered products); no code or data of theirs is read by the engine.

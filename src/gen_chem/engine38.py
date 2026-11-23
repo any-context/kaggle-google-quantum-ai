@@ -152,11 +152,18 @@ def _copy(E: rt.Elim) -> rt.Elim:
 
 
 class Decomposer:
-    def __init__(self, T: Tensor38, seed=0, ncand=8, log=print):
+    def __init__(self, T: Tensor38, seed=0, ncand=8, log=print, zw_pot=0, zw_deficit=60):
         self.T = T
         self.rng = random.Random(seed)
         self.ncand = ncand
         self.log = log
+        self.zw_pot = zw_pot            # > 0: zero-waste piece chosen by lookahead among zw_pot candidates
+        self.zw_deficit = zw_deficit    # ... once the deficit is at most this
+
+    def n_zero_pieces(self, S, V):
+        """lookahead potential: number of distinct low pairs Y that still carry a zero-waste piece."""
+        zw = self.zero_waste(self.rho(S), self.rho(V))
+        return len({(a, b) for _, a, b in zw})
 
     def rho(self, E):
         T = self.T
@@ -226,7 +233,17 @@ class Decomposer:
             rS, rV = self.rho(S), self.rho(V)
             zw = self.zero_waste(rS, rV)
             if zw:
-                c, a, b = zw[self.rng.randrange(len(zw))]
+                if self.zw_pot and len(zw) > 1 and S.dim() - V.dim() <= self.zw_deficit:
+                    cand = [zw[self.rng.randrange(len(zw))] for _ in range(self.zw_pot)]
+
+                    def pot0(t):
+                        V2 = _copy(V)
+                        V2.add(T.ten(t[0], t[1]))
+                        V2.add(T.ten(t[0], t[2]))
+                        return self.n_zero_pieces(S, V2)
+                    c, a, b = max(cand, key=pot0)
+                else:
+                    c, a, b = zw[self.rng.randrange(len(zw))]
                 w = 0
             else:
                 w1 = []
@@ -244,6 +261,13 @@ class Decomposer:
                 else:
                     cand = [(self.rng.randrange(1, 1 << T.nO),) + YS[self.rng.randrange(len(YS))]
                             for _ in range(self.ncand)]
+
+                    def indep(t):
+                        V2 = _copy(V)
+                        return V2.add(T.ten(t[0], t[1])) and V2.add(T.ten(t[0], t[2]))
+                    cand = [t for t in cand if indep(t)] or [t for t in (
+                        (self.rng.randrange(1, 1 << T.nO),) + YS[self.rng.randrange(len(YS))]
+                        for _ in range(64 * self.ncand)) if indep(t)][:1]
                     w = 2
 
                 def pot(t):
@@ -541,6 +565,17 @@ CSRC = Path(__file__).resolve().parent / "csrc" / "cutsearch.c"
 CBIN = Path(__file__).resolve().parents[2] / "build" / "gen" / "gen-chem-engine" / "bin" / "cutsearch"
 
 
+CSRC2 = Path(__file__).resolve().parent / "csrc" / "cutsearch2.c"
+CBIN2 = Path(__file__).resolve().parents[2] / "build" / "gen" / "chem-minrank" / "bin" / "cutsearch2"
+
+
+def cutsearch2_bin():
+    if not CBIN2.exists() or CBIN2.stat().st_mtime < CSRC2.stat().st_mtime:
+        CBIN2.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["gcc", "-O3", "-march=native", "-pthread", "-o", str(CBIN2), str(CSRC2)], check=True)
+    return str(CBIN2)
+
+
 def cutsearch_bin():
     if not CBIN.exists() or CBIN.stat().st_mtime < CSRC.stat().st_mtime:
         CBIN.parent.mkdir(parents=True, exist_ok=True)
@@ -554,9 +589,12 @@ class Steer:
     Single-AND cuts: random u + linear w (`tries`); for |W| >= cmin an exhaustive Gray-code search over u in a
     seeded generator span (csrc/cutsearch.c, at most 2^csteps steps); else a 2-AND cut."""
 
-    def __init__(self, T, late_vecs, rng, tries=400, maxand=2, cmin=48, csteps=27, log=print):
+    def __init__(self, T, late_vecs, rng, tries=400, maxand=2, cmin=48, csteps=27, log=print,
+                 search="gray", junk=0, threads=8, csteps2=34, junk_lin=-2, junk_fallback=False):
         self.cmin, self.csteps = cmin, csteps
-        self.stats = {"lin": 0, "c": 0, "two": 0, "csteps": 0}
+        self.search, self.junk, self.threads, self.csteps2, self.junk_lin = search, junk, threads, csteps2, junk_lin
+        self.junk_fallback = junk_fallback
+        self.stats = {"lin": 0, "c": 0, "two": 0, "csteps": 0, "junk": 0, "released": 0}
         self.T = T
         self.rng = rng
         self.tries = tries
@@ -593,9 +631,60 @@ class Steer:
             good.append(x)
         return rt.annihilator(good, n=152), len(ann) - len(good)
 
+    def _add_junk(self, EZ):
+        """one AND u . w of two random window forms OUTSIDE Z: |W| + 1, codim(Z) - 1 (m - n drops by 2)."""
+        for _ in range(1000):
+            u = w = 0
+            for v in self.W[1:]:
+                if self.rng.random() < 0.5:
+                    u ^= v
+                if self.rng.random() < 0.5:
+                    w ^= v
+            if u and w and EZ.reduce((u & w) & LO152)[0]:
+                return [(u, w)], u & w
+        raise RuntimeError("no junk product")
+
+    def _release_junk(self, Z0):
+        """drop the junk directions: W := W cap Z0 (Z0 = free + Q2 + D, the useful space fixed at the start)."""
+        EZ0 = rt.span_of(Z0)
+        imgs = [EZ0.reduce(w & LO152)[0] for w in self.W]
+        Y = []
+        for comb in kernel(imgs):
+            x = 0
+            for i in range(len(self.W)):
+                if comb >> i & 1:
+                    x ^= self.W[i]
+            Y.append(x)
+        keep = rt.basis(Y, self.free)
+        nrel = len(self.W) - len(self.free) - len(keep)
+        self.W = self.free + keep
+        self.cuts.append(("release", keep))
+        self.stats["released"] += nrel
+        self.njunk = 0
+        return nrel
+
     def run(self):
+        Z0 = None
+        self.njunk = 0
         while True:
             Z, delta = self.zspace()
+            if Z0 is None:
+                Z0 = Z
+                EZ = rt.span_of(Z)
+                for _ in range(self.junk):
+                    pairs, ev = self._add_junk(EZ)
+                    self.cuts.append(pairs)
+                    self.W.append(ev)
+                    self.njunk += 1
+                    self.stats["junk"] += 1
+                    EZ.add(ev & LO152)
+                Z, delta = self.zspace()
+            n = len(self.W)
+            m = 152 - n - delta
+            if self.njunk and (delta == 0 or m - n + 2 * self.njunk <= self.junk_lin
+                               or n - len(self.free) >= CAP_H - 1):
+                self.log(f"  release {self._release_junk(Z0)} junk at |W| = {n}, delta {delta}")
+                continue
             if delta == 0:
                 return self.cuts
             EZ = rt.span_of(Z)
@@ -603,7 +692,20 @@ class Steer:
             found = self._linear(EZ, EW, 1, min(self.tries, 200))
             if found:
                 self.stats["lin"] += 1
-            elif len(self.W) >= self.cmin:
+            elif self.search == "gray2":
+                found = self._csearch2(EZ, EW)
+                if found:
+                    self.stats["c"] += 1
+                elif self.junk_fallback:
+                    # no single-AND cut within 2^csteps2: one junk AND (m - n - 2) instead of a 2-AND cut (m - n - 1)
+                    pairs, ev = self._add_junk(EZ)
+                    self.cuts.append(pairs)
+                    self.W.append(ev)
+                    self.njunk += 1
+                    self.stats["junk"] += 1
+                    self.log(f"  junk (fallback) at |W| {n} m-n {m - n}")
+                    continue
+            elif self.search == "gray" and len(self.W) >= self.cmin:
                 found = self._csearch(EZ, EW, Z)
                 if found:
                     self.stats["c"] += 1
@@ -616,8 +718,7 @@ class Steer:
             pairs, ev = found
             self.cuts.append(pairs)
             self.W.append(ev)
-            if len(self.cuts) % 10 == 0:
-                self.log(f"  cut {len(self.cuts)}: {len(pairs)} AND, delta {delta - 1} {self.stats}")
+            self.log(f"  cut |W| {n} m-n {m - n}: {len(pairs)} AND, delta {delta - 1} {self.stats}")
 
     def _pick(self, us, prods, comb, EW):
         ev = 0
@@ -704,6 +805,60 @@ class Steer:
         return None
 
 
+    def _csearch2(self, EZ, EW):
+        """exact Gray-code search over the whole u-space W / const (<= 62 generators), multithreaded C
+        (csrc/cutsearch2.c), at most 2^csteps2 steps; returns a single-AND cut or None."""
+        piv = set(EZ.rows)
+        npos = [p for p in range(152) if p not in piv]
+        pivw = set(EW.rows)
+        nposw = [p for p in range(152) if p not in pivw]
+        if len(npos) > 128 or len(nposw) > 128:
+            return None
+
+        def comp(x, E, pos):
+            r = E.reduce(x & LO152)[0]
+            v = 0
+            for i, p in enumerate(pos):
+                if r >> p & 1:
+                    v |= 1 << i
+            return v
+        basis_ = self.W[1:]
+        N = len(basis_)
+        if N <= 62:
+            U = list(reversed(basis_))           # newest directions first in the Gray order
+        else:
+            U = []
+            for _ in range(62):
+                u = 0
+                for v in basis_:
+                    if self.rng.random() < 0.5:
+                        u ^= v
+                U.append(u)
+        g = len(U)
+        buf = [struct.pack("<iiiiq", N, g, self.threads, 18, 1 << min(g, self.csteps2))]
+        for u in U:
+            for b in basis_:
+                x = comp(u & b, EZ, npos)
+                y = comp(u & b, EW, nposw)
+                buf.append(struct.pack("<QQQQ", x & (2 ** 64 - 1), x >> 64, y & (2 ** 64 - 1), y >> 64))
+        out = subprocess.run([cutsearch2_bin()], input=b"".join(buf), capture_output=True, check=True).stdout
+        lines = out.decode().split()
+        self.stats["csteps"] += int(lines[-1])
+        for tok in lines[:-2]:
+            t = int(tok)
+            gg = t ^ (t >> 1)
+            u = 0
+            for kk in range(g):
+                if gg >> kk & 1:
+                    u ^= U[kk]
+            prods = [u & b for b in self.W]
+            for comb in kernel([EZ.reduce(x & LO152)[0] for x in prods]):
+                got = self._pick([u], prods, comb, EW)
+                if got:
+                    return got
+        return None
+
+
 class Builder2(rt.Builder):
     def create_multi(self, pairs):
         """new cache qubit := sum of ANDs u_i w_i (pure high' forms, 153-bit vectors), one CCX each."""
@@ -726,27 +881,54 @@ class Builder2(rt.Builder):
 class Scheduler2(Scheduler):
     """Q2 + steered cuts (first window), early products inside it, then the late products with a sliding window."""
 
-    def __init__(self, early_prods, late_prods, q2, cuts, target, seed=0, cap=CAP_H, n_anchor=0, log=print):
+    def __init__(self, early_prods, late_prods, q2, cuts, target, seed=0, cap=CAP_H, n_anchor=0, log=print,
+                 anchor_idx=None, tower=False, anchor_vecs=()):
         self.early, self.late = early_prods, late_prods
         self.q2, self.cuts = q2, cuts
         super().__init__(late_prods, target, seed=seed, cap=cap, n_anchor=0, log=log)
         self.b = Builder2(self.rng, log=log)
         self.n_q2_anchor = n_anchor
+        self.anchor_idx = set(range(n_anchor)) if anchor_idx is None else set(anchor_idx)
+        self.tower = tower
+        self.anchor_vecs = list(anchor_vecs)
         self.extra_and = 0
+        self.junk_released = 0
 
     def run(self):
         b = self.b
-        for u, w in self.q2:
+        q2q = []
+        for i, (u, w) in enumerate(self.q2):
             q = b.create_and(rt.h2tt(u), rt.h2tt(w))
             self.creations += 1
-            if len(self.anchor) < self.n_q2_anchor:
+            q2q.append(q)
+            if i in self.anchor_idx:
                 self.anchor.append(q)
-        for pairs in self.cuts:
+        for v in self.anchor_vecs:          # dense anchors: Q2 combinations formed by CX on the Q2 qubits
+            E = rt.Elim()
+            for q in q2q:
+                E.add(b.hq[q])
+            r, comb = E.reduce(v)
+            assert r == 0, "anchor not in Q2"
+            sup = [q2q[i] for i in range(len(q2q)) if comb >> i & 1]
+            base = [q for q in sup if q not in self.anchor][0]
+            for q in sup:
+                if q != base:
+                    b.ops.append(f"CX q{q} q{base}")
+                    b.hq[base] ^= b.hq[q]
+            assert b.hq[base] == v
+            self.anchor.append(base)
+        for item in self.cuts:
+            if isinstance(item, tuple) and item[0] == "release":
+                keep = item[1]
+                while b.hdim() > len(keep):
+                    b.rotate_release(keep)
+                    self.junk_released += 1
+                continue
             if b.hdim() >= self.cap:
                 raise RuntimeError("first window over the cap")
-            b.create_multi(pairs)
+            b.create_multi(item)
             self.creations += 1
-            self.extra_and += len(pairs) - 1
+            self.extra_and += len(item) - 1
         for fa, fb, a, bb in self.early:
             assert self.in_window(a) and self.in_window(bb), "early product outside W1"
             b.product(fa, fb)
@@ -754,6 +936,8 @@ class Scheduler2(Scheduler):
             for v in (a, bb):
                 self.create(v, t)
             b.product(fa, fb)
+        if self.tower:
+            self.final_release_tower()
         self.final_release()
         b.release_low()
         sols = rt.solve_outputs(b.atoms, self.target)
@@ -761,26 +945,130 @@ class Scheduler2(Scheduler):
             raise RuntimeError("outputs not in the span of the atoms")
         return rt.render(b, sols)
 
+    def final_release_tower(self):
+        """end side: U = closure of free + anchors under 'window cap Quad(U)' (a release flag inside the final
+        window); release a complement of U first (every content is a quadratic form over a window that still holds
+        U), then final_release drops U level by level."""
+        b = self.b
+        U = self.freev + [b.hq[q] for q in self.anchor]
+        W = self.freev + b.hspan()
+        levels = [len(U)]
+        while True:
+            Q = [r[0] for r in quad_span(U).rows.values()]
+            new = rt.basis(rt.intersect(W, Q), U)
+            if not new:
+                break
+            U = U + new
+            levels.append(len(U))
+        nf = len(self.freev)
+        self.tower_dim = len(U) - nf
+        self.log(f"  end tower: anchors {len(self.anchor)}, closure {len(U) - nf} of {b.hdim()} caches, "
+                 f"levels {[x - nf for x in levels]}, Quad(U) {quad_span(U).dim()}")
+        # top down: complement of U, then each level above the anchors (keep = everything below it)
+        for top in [len(U)] + levels[-2::-1]:
+            keep = U[nf:top]
+            while b.hdim() > len(keep):
+                try:
+                    b.rotate_release(keep)
+                except (RuntimeError, AssertionError):
+                    return
 
-def compile_slot_v2(words, k, seed=0, ncand=8, L=None, tries=400, maxand=2, n_anchor=0, log=print):
+
+def quad_span(vs):
+    E = rt.Elim()
+    for i in range(len(vs)):
+        E.add(vs[i])
+        for j in range(i + 1, len(vs)):
+            E.add(vs[i] & vs[j])
+    return E
+
+
+def choose_anchors_dense(q2, a, seed=0, ncand=300):
+    """a vectors of span(Q2), greedy: each maximises dim Quad(free + anchors) over ncand seeded random
+    combinations (dense anchors reach the bound 35 + 8 a + a(a-1)/2; monomials overlap)."""
+    free = [v for _, v in rt.free_h()]
+    vecs = [x & y for x, y in q2]
+    rng = random.Random(seed)
+    chosen = []
+    for _ in range(a):
+        best, bv = -1, None
+        for _ in range(ncand):
+            m = rng.getrandbits(len(vecs)) or 1
+            v = 0
+            for i in range(len(vecs)):
+                if m >> i & 1:
+                    v ^= vecs[i]
+            d = quad_span(free + chosen + [v]).dim()
+            if d > best:
+                best, bv = d, v
+        chosen.append(bv)
+    return chosen
+
+
+def choose_anchors(q2, a):
+    """greedy: a Q2 monomials maximising dim Quad(free + anchors) (deterministic, ties -> lowest index)."""
+    free = [v for _, v in rt.free_h()]
+    chosen = []
+    for _ in range(a):
+        best, bi = -1, None
+        for i in range(len(q2)):
+            if i in chosen:
+                continue
+            d = quad_span(free + [q2[j][0] & q2[j][1] for j in chosen + [i]]).dim()
+            if d > best:
+                best, bi = d, i
+        chosen.append(bi)
+    return chosen
+
+
+def compile_slot_v2(words, k, seed=0, ncand=8, L=None, tries=400, maxand=2, n_anchor=0, log=print,
+                    search="gray", junk=0, threads=8, csteps2=33, dense_anchors=0, tower=False, cache=None,
+                    junk_fallback=False):
+    """v2 (defaults, the 2026-11-24 morning build) or v3 (search='gray2', dense_anchors=5, tower=True): exact
+    multithreaded cut search, optional junk, dense Q2 anchors + release flag at the end.  cache: pickle path that
+    stores / reuses the decomposition and the steered first window (they do not depend on the schedule options)."""
+    import pickle
     T = Tensor38(words, k)
     log(f"k{k}: |O| = {T.nO}")
-    D = Decomposer(T, seed=seed, ncand=ncand, log=log)
-    pieces = D.run()
+    if cache and Path(cache).exists():
+        d = pickle.load(open(cache, "rb"))
+        pieces, L, W1, q2, cuts, r = d["pieces"], d["L"], d["W"], d["q2"], d["cuts"], d.get("r", 151)
+        log(f"  cached steering {cache}: P {len(pieces)}")
+    else:
+        D = Decomposer(T, seed=seed, ncand=ncand, log=log)
+        pieces = D.run()
+        r = D.r
+        P = len(pieces)
+        if L is None:
+            L = max(0, P - 26)          # 26 early pieces (k1: 71 late, as in the v2 build)
+            if search == "gray2":
+                # more early pieces -> larger deficit e -> larger Z -> smaller m - n (easier cuts); W1 = 26 + e <= cap
+                for early in range(27, 40):
+                    lv = [T.ten(c, y) for c, a, b_, _ in pieces[:P - early] for y in (a, b_)]
+                    e = 151 - rt.span_of(rt.intersect(lv, T.cols[:151])).dim()
+                    if 26 + e > CAP_H:
+                        break
+                    L = P - early
+        late_vecs = [T.ten(c, y) for c, a, b_, _ in pieces[:L] for y in (a, b_)]
+        st = Steer(T, late_vecs, random.Random(seed + 1), tries=tries, maxand=maxand, log=log, search=search,
+                   junk=junk, threads=threads, csteps2=csteps2, junk_fallback=junk_fallback)
+        log(f"  P {P}, late {L}, early {P - L}, deficit e {st.e}")
+        cuts = st.run()
+        W1, q2 = st.W, st.q2
+        if cache:
+            pickle.dump(dict(pieces=pieces, L=L, W=W1, q2=q2, cuts=cuts, r=r, stats=st.stats), open(cache, "wb"))
     P = len(pieces)
-    if L is None:
-        L = min(P, 71)
-    late_vecs = [T.ten(c, y) for c, a, b_, _ in pieces[:L] for y in (a, b_)]
-    st = Steer(T, late_vecs, random.Random(seed + 1), tries=tries, maxand=maxand, log=log)
-    log(f"  P {P}, late {L}, early {P - L}, deficit e {st.e}")
-    cuts = st.run()
-    A, B = solve_highs(T, pieces, early=range(L, P), W1=st.W)
+    A, B = solve_highs(T, pieces, early=range(L, P), W1=W1)
     prods = product_tts(pieces, A, B)
-    sc = Scheduler2(prods[L:], prods[:L], st.q2, cuts, T.target, seed=seed, n_anchor=n_anchor, log=log)
+    av = choose_anchors_dense(q2, dense_anchors) if dense_anchors else ()
+    sc = Scheduler2(prods[L:], prods[:L], q2, cuts, T.target, seed=seed, n_anchor=n_anchor, log=log,
+                    tower=tower, anchor_vecs=av, anchor_idx=None if not dense_anchors else [])
     text = sc.run()
-    info = dict(k=k, nO=T.nO, r=D.r, products=P, late=L, cuts=len(cuts), q2=len(st.q2),
-                cut_ands=sum(len(c) for c in cuts), creations=sc.creations, extra_and=sc.extra_and,
-                random_creations=sc.random_creations, temps=len(sc.temps),
+    cl = [c for c in cuts if not (isinstance(c, tuple) and c[0] == "release")]
+    info = dict(k=k, nO=T.nO, r=r, products=P, late=L, cuts=len(cl), q2=len(q2),
+                cut_ands=sum(len(c) for c in cl), creations=sc.creations, extra_and=sc.extra_and,
+                random_creations=sc.random_creations, temps=len(sc.temps), anchors=len(sc.anchor) - len(sc.temps),
+                tower=getattr(sc, "tower_dim", None),
                 toffoli=sum(1 for ln in text.splitlines() if ln.startswith("CCX")))
     return text, info, pieces
 
@@ -813,14 +1101,22 @@ def main():
     ap.add_argument("--late", type=int, default=None)
     ap.add_argument("--tries", type=int, default=400)
     ap.add_argument("--anchor", type=int, default=0)
+    ap.add_argument("--v3", action="store_true", help="exact gray2 cut search + 5 dense anchors + end release flag")
+    ap.add_argument("--junk", type=int, default=0)
+    ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--csteps2", type=int, default=33, help="log2 cap of the exact search per cut")
+    ap.add_argument("--dense", type=int, default=5, help="dense anchors (v3)")
+    ap.add_argument("--cache", help="pickle of the decomposition + steering (written if missing)")
     a = ap.parse_args()
     km = dw._kickmix()
     words = np.load(a.npz)["angle_words"]
     if a.v1:
         text, info, pieces = compile_slot(words, a.k, seed=a.seed, ncand=a.ncand)
     else:
+        v3 = dict(search="gray2", junk=a.junk, threads=a.threads, csteps2=a.csteps2, dense_anchors=a.dense,
+                  tower=True, junk_fallback=True) if a.v3 else {}
         text, info, pieces = compile_slot_v2(words, a.k, seed=a.seed, ncand=a.ncand, L=a.late, tries=a.tries,
-                                             n_anchor=a.anchor)
+                                             n_anchor=a.anchor, cache=a.cache, **v3)
     circ = km.Circuit(text)
     circ.to_file(a.out, format="kmb")
     info.update(qubits=circ.num_qubits, toffoli_like=int(circ.operation_statistics().num_toffoli_like))

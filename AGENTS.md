@@ -93,7 +93,8 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 
 ## 6. Current state (update when the base moves)
 
-- Next (USER 11/23: prefer Eq. 72-compliant): **P32X** `build/sub/P32X/` (CV 32.94907, chem FULL_XOR_OK + PROVEN 15/15). Every chem candidate must pass `--chem-xor` and `tools/chem/angle_xor_check.py` to be staged as primary.
+- Next: **P33X** `build/sub/P33X/` staged (CV 32.96048) = P32X + own engine38 loaders on 6 wired slots (3,484 T/pass), FULL_XOR_OK + PROVEN 15/15.
+- Submitted (USER 11/23: prefer Eq. 72-compliant): **P32X** `build/sub/P32X/` (CV 32.94907, chem FULL_XOR_OK + PROVEN 15/15). Every chem candidate must pass `--chem-xor` and `tools/chem/angle_xor_check.py` to be staged as primary.
 - Backup (non-compliant chem): **P32** `build/sub/P32/` staged (CV 33.17033) = goodpjw2008 public 33.17029 set unchanged. Chem fails the Eq. 72 full-XOR check (`tools/local_cv.py --chem-xor`, also `tools/chem/angle_xor_check.py` exact proof); every competitive family does.
 - Superseded: **P31** `build/sub/P31/` staged (CV 33.13521, mean of 4 DQI draws 33.08651) = public 33.135 frontier set adopted unchanged: invsqrt Q37 60,955.33 eaafcc6a (rithvikredrouthu / Syed), dqi da01f374 Q900 3.0504e11 (tonylica), chem goodpjw2008 table + maoxin123 3,375-T loaders 251,774,061.5. Our own P30 patches do not transfer (build/evo42/public-sweep/NOTES.md). Generator sources worth vendoring: mliston DQI from source (3.137e11), dziyanavalenta chem loader compiler (3,493 T/pass).
 - Superseded: **P30** `build/sub/P30/` staged (CV 31.68179 = P29 + almondlabs chem + own Givens gauge sweep + arsen123 measure-first DQI).
