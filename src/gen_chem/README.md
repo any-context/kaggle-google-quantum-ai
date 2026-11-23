@@ -119,6 +119,48 @@ Copies the 15 loaders of DIR (binary kmb bytes kept), recovers their words and r
 Public loaders and a public start table: score use only, not prize-eligible. On the goodpjw2008 33.17029 table
 (maoxin123 3,357-T loaders) the refit does not move lambda_eff (46.917982145460; build/gen/p32-chem/NOTES.md).
 
+## Eq. 72 compliant family: full XOR oracles (`xor_build.py`, `xor_family.py`, `free_cells.py`, 2026-11-23)
+
+    flock -w 7200 /tmp/claude-1000/heavy1.lock bash -c "ulimit -v 8388608; cd src && ../.venv/bin/python -m \
+        gen_chem.xor_build ../build/sub/P32/pf/dfthcsos/submission.npz OUT --extra ../build/sub/P32/pf/dfthcsos \
+        --seeds 0 1 2 3 --workers 8 --verify"          # ~30 min on 8 cores
+    .venv/bin/python src/gen_chem/tests/test_xor_own.py
+
+SCORING_README "What a submission must do" (paper Eq. 72) asks every ANGLE_k to map |a>|z> -> |a>|z ^ delta[k,a]> for
+EVERY z; the verifier only feeds the chain value, and every public 7-bit family (P32 too) reads the previous batch
+through the "wires" z_j5 ^ z_j6 (= a low monomial on the chain). Compliance is judged by `tools/chem_xor_check.py`
+(`tools/local_cv.py --chem-xor`, FULL_XOR_OK) and `tools/chem/angle_xor_check.py` (static proof, PROVEN 15/15).
+
+| piece | what it does |
+|---|---|
+| `loader_compile.LoaderCompiler(..., address_only=True)` | no word bit is ever a control (wires off: 11 low ANDs instead of 6); kernel pivots and CX word->word aims stay (z-linear). 128 qubits. |
+| `loader_compile.LoaderCompiler(..., row76="span")` | the 13 missing cells of row h = 76 (1219 = 76*16 + 3) are completed as a combination of the mixed rows h < 76 instead of affinely in (l0, l1): mixed output span 27 -> 23/24 (wired), 35 -> 30 (k0). Default stays "affine" (older builds reproduce). |
+| `free_cells.py` | exact Givens-decode monomials, dead cells (2400 on the P32 table), sign gauge (75 dims/address, 32 of them bit-6 only), `separable_relations`, `mixed_dim`, `solve_relations` (dead cells as GF(2) unknowns for wanted delta relations) |
+| `xor_family.py` | per slot the cheapest candidate loader that is z-linear (static proof) and loads delta_k (simulated at z = 0, all addresses); compliant loaders do not depend on the previous slot, so any per-slot mix is compliant |
+| `xor_build.py` | own address-only grid (10 options x seeds, process pool) -> xor_family with `--extra` dirs -> pf with P32 invsqrt / dqi -> optional official CV + both compliance tools |
+
+Measured on the P32 table and weights (build/gen/xor-own/NOTES.md): see the table there; P32's own angle_k_0 is the only
+public loader that is already compliant and is taken for slot 0.
+
+## Dewire: chain loaders -> address-only XOR oracles (`dewire.py`, 2026-11-23)
+
+    cd src
+    ../.venv/bin/python -m gen_chem.dewire dewire FAMILY_DIR OUT_DIR [--words NPZ] [--ks 0-14]
+    ../.venv/bin/python -m gen_chem.dewire k0table NPZ K OUT.npz          # batch 0 := delta[K], for the dziy k0 route
+    ../.venv/bin/python -m gen_chem.dewire family OUT --npz NPZ [--pf PF] SPEC...   # K:DIR:copy | K:DIR | K:KMX:dewire0:TABLE
+    ../.venv/bin/python gen_chem/tests/test_dewire.py      # 1 s
+
+| piece | what it does |
+|---|---|
+| `decompile` | symbolic GF(2) run of a loader: atoms = const, 11 selection bits, one per distinct AND; a control's z-part is replaced by its chain value (every competitive family reads z only through the 5 wires z_j5 ^ z_j6 = low monomials, so this adds 1 AND per wire); duplicate / span-dependent ANDs merged; outputs checked exactly against delta[k] |
+| `emit` | fresh address-only circuit: leaves straight into the word fan-out, caches (grouped when only read together) on workspace qubits from definition to measured uncompute (HMR + CZ of the control forms, carriers built in place); raises when caches > 82 (128 - 11 sel - 35 words) |
+| `k0table`, `build_family` | delta[k] as batch 0 of a copy of the table (the dziy k0 route on it gives an address-only loader for slot k); per-slot assembly of a compliant family |
+
+Measured (build/gen/xor-dziy/NOTES.md, P32 weights): dziy wired loaders dewire to chain + 5 (224 / 228 / 222 with the
+dead23 chains) at 125 qubits; the dziy k0 route on delta[k] gives 268 for the kept slots 1, 5, 7, 11 (the kept route
+needs 86 caches, P32's maoxin loaders 87 / 85: over the cap). Best family (P32 angle_k_0 + k0-route kept + dewired
+dziy dead23 wired): 3,579 T/pass, chem 259,526,349.058, PROVEN 15/15 and FULL_XOR_OK, official verifier PASS.
+
 ## Open
 
 - **The compiled loaders are not yet as cheap as the pinned ones** (see the notes). Next step: a relation engine

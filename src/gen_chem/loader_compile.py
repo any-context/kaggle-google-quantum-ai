@@ -34,8 +34,10 @@ import numpy as np
 
 try:
     from . import gf2
+    from .free_cells import complete_row76
 except ImportError:  # run as a script
     import gf2  # type: ignore
+    from free_cells import complete_row76  # type: ignore
 
 NSEL, BROT, J = 11, 7, 5
 NOUT = BROT * J
@@ -170,7 +172,12 @@ class Plan:
 
 
 class LoaderCompiler:
-    def __init__(self, words: np.ndarray, k: int, seed: int = 0, log=None):
+    def __init__(self, words: np.ndarray, k: int, seed: int = 0, log=None, address_only: bool = False,
+                 row76: str = "affine"):
+        """address_only: Eq. 72 XOR-oracle mode (SCORING_README "What a submission must do"): no word bit is ever
+        a control (no wires), so the circuit maps |a>|z> -> |a>|z ^ f_k(a)> for EVERY z, not only on the chain."""
+        self.address_only = address_only
+        self.row76 = row76   # completion of the 13 missing cells h = 76, l >= 3 (free_cells.complete_row76)
         self.words = np.asarray(words)
         self.A = self.words.shape[0]
         assert self.A == 1219, self.A
@@ -244,7 +251,7 @@ class LoaderCompiler:
                 if ((tt >> int(self.l[a])) & 1) != vals[a]:
                     ok = False
                     break
-            self.wires.append((p, tt if ok else None))
+            self.wires.append((p, tt if ok and not self.address_only else None))
         self.log(f"k{self.k}: kernel dim {len(red)}, lo wires {sum(t is not None and t != 0 for _, t in self.wires)}")
 
     # --- tensor
@@ -265,9 +272,7 @@ class LoaderCompiler:
         T = [[0] * 16 for _ in range(NH)]
         for a in range(self.A):
             T[int(self.h[a])][int(self.l[a])] = red(int(self.F[a]))
-        f0, f1, f2 = T[76][0], T[76][1], T[76][2]
-        for l in range(16):
-            T[76][l] = f0 ^ ((l & 1) * (f1 ^ f0)) ^ (((l >> 1) & 1) * (f2 ^ f0))
+        self.row76_used = complete_row76(T, self.A, mode=self.row76)
         self.T = T
         if basis == "monomial":
             G = [mobius16(T[h]) for h in range(NH)]
@@ -1013,14 +1018,15 @@ DEFAULT_OPTIONS = (
 )
 
 
-def compile_best(words, k, options=DEFAULT_OPTIONS, seeds=(0,), basis="minrank", log=None):
+def compile_best(words, k, options=DEFAULT_OPTIONS, seeds=(0,), basis="minrank", log=None, address_only=False,
+                 row76="affine"):
     """Compile loader k with every (option, seed); return (kmx text, stats) of the fewest Toffolis.
     Ties keep the first option in the list order (deterministic)."""
     best = None
     tried = []
     for oi, (sizes, rel) in enumerate(options):
         for seed in seeds:
-            c = LoaderCompiler(words, k, seed=seed)
+            c = LoaderCompiler(words, k, seed=seed, address_only=address_only, row76=row76)
             try:
                 txt, st = c.compile(basis=basis, block_sizes=sizes, rel=rel)
             except AssertionError as ex:  # a plan that cannot be completed (should not happen)
@@ -1036,7 +1042,8 @@ def compile_best(words, k, options=DEFAULT_OPTIONS, seeds=(0,), basis="minrank",
     return best
 
 
-def compile_family(words, out_dir, options=DEFAULT_OPTIONS, seeds=(0,), ks=range(15), log=print):
+def compile_family(words, out_dir, options=DEFAULT_OPTIONS, seeds=(0,), ks=range(15), log=print, address_only=False,
+                   row76="affine"):
     """Write angle_k_{k}.kmb (binary, kickmix writer) for every k; returns the per-loader stats."""
     import kickmix as km
     from pathlib import Path
@@ -1044,7 +1051,8 @@ def compile_family(words, out_dir, options=DEFAULT_OPTIONS, seeds=(0,), ks=range
     out.mkdir(parents=True, exist_ok=True)
     stats = {}
     for k in ks:
-        txt, st = compile_best(words, k, options=options, seeds=seeds, log=log)
+        txt, st = compile_best(words, k, options=options, seeds=seeds, log=log, address_only=address_only,
+                               row76=row76)
         km.Circuit(txt).to_file(str(out / f"angle_k_{k}.kmb"), format="kmb")
         stats[k] = st
     return stats
@@ -1057,9 +1065,12 @@ if __name__ == "__main__":
     ap.add_argument("npz")
     ap.add_argument("out")
     ap.add_argument("--ks", default="0-14")
+    ap.add_argument("--address-only", action="store_true", help="Eq. 72 XOR-oracle mode (no word bit as control)")
+    ap.add_argument("--row76", default="affine", choices=("affine", "span"),
+                    help="completion of the missing cells of row h = 76 (span: adds no mixed dimension)")
     a = ap.parse_args()
     lo_, hi_ = (int(x) for x in a.ks.split("-")) if "-" in a.ks else (int(a.ks), int(a.ks))
     words = np.load(a.npz)["angle_words"]
-    st = compile_family(words, a.out, ks=range(lo_, hi_ + 1))
+    st = compile_family(words, a.out, ks=range(lo_, hi_ + 1), address_only=a.address_only, row76=a.row76)
     print(json.dumps({k: {kk: v[kk] for kk in ("toffoli", "products", "lo_cache", "hi_cache", "qubits", "option")}
                       for k, v in st.items()}, indent=1))
