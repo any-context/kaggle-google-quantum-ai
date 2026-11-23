@@ -244,3 +244,24 @@ contents instead and removes only the wire qubits where there is no room:
 Measured (build/gen/cap-pebble/NOTES.md): P32 kept slots k1/5/7/11 240 -> 258/258/259/258 at 128 qubits (P32X: 268);
 wired slots 217 -> 257 (P32X 228, not used). Family P32X + these 4 = 3,540 T/pass, chem 258,044,210.002, FULL_XOR_OK,
 PROVEN 15/15. Every window holds about 32 CCX (82 unknowns, rank-limited); the error basis does not matter.
+
+## Own 3|8 compliant loader engine from the words (`engine38.py`, 2026-11-24)
+
+    cd src && ../.venv/bin/python -u -m gen_chem.engine38 WORDS.npz K OUT.kmb [--tries 400] [--late L] [--json R]
+    .venv/bin/python src/gen_chem/tests/test_engine38.py [--full]      # fast ~1 min; --full compiles k1 (~20 min)
+
+Input: only `angle_words` and the slot k (no public loader circuit or product plan). Output: an address-only
+(z-linear) XOR oracle for delta[k] at 128 qubits, checked by `xor_family`. Deterministic (fixed seeds; the C helper
+`csrc/cutsearch.c` is compiled with gcc into build/gen/gen-chem-engine/bin on first use).
+
+| step | what it does |
+|---|---|
+| `Tensor38` | 3|8 mixed tensor of delta[k]: output basis O, columns F_h in O (x) L; R = span of the 151 full columns |
+| `Decomposer` | R-greedy: pieces c (x) <y1, y2> with R inside V = sum of pieces (zero-waste pieces exact over all 2667 Y; waste choices by a potential, seeded candidates) |
+| `solve_highs` | A_j, B_j column by column (unique), partial column hp = 152 by a masked solve (early A, B fixed into W1) |
+| `Steer` | first window W1 = free + 26 quadratics + steered cuts e = u.w in Z = Phi_good^perp until T(W1) = F(W1^perp) lies in G = V_late cap R; single AND by random u + linear w, exhaustive Gray-code u search in C for |W| >= 48, else a 2-AND cut |
+| `Scheduler2` | Q2, cuts, early products (inside W1), late products with targeted one-AND cosets and subspace-Belady releases; end: temporary ANDs over the free functions where the last caches are not quadratic in the rest |
+
+Toffolis = 4 low' ANDs + 144 creations + P products + 2-AND extras + end temps. Measured and notes:
+`build/gen/gen-chem-engine/NOTES.md`. Ideas learned from the structure of maoxin123's public P32 loaders (3|8 split,
+first window = quadratics + steered products); no code or data of theirs is read by the engine.
