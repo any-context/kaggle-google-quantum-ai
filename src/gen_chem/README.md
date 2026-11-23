@@ -171,3 +171,76 @@ dziy dead23 wired): 3,579 T/pass, chem 259,526,349.058, PROVEN 15/15 and FULL_XO
   compile code. A loader = AND products of address forms + a GF(2) output layer; a compile-from-words for a
   fixed product plan (re-solve the output layer from the words) would make the word-dependent part ours, the
   product plan would still be an input. Not done here.
+
+## Table-side levers for the compliant loaders (`cap_table.py`, 2026-11-23)
+
+    cd src && ../.venv/bin/python -m gen_chem.cap_table report ../build/sub/P32X/pf/dfthcsos/submission.npz   # 5 s
+    cd src && ../.venv/bin/python -m gen_chem.cap_table merge NPZ SRC DST OUT.npz [--positions 01234] [--weighted]
+    .venv/bin/python src/gen_chem/tests/test_cap_table.py      # 4 tests, ~10 s
+
+Prices word-table changes that would add separable relations to the deltas (fewer mixed outputs, so a cheaper
+address-only loader under the 93-function cap) and checks the exact free choices.
+
+| piece | what it does |
+|---|---|
+| `wsep` | exact weighted separable fit of a 1219-address bit function: min over all 2^16 low x 2^77 high fixes (free cells weight 0) |
+| `bit0_classes`, `boundary_perms` | bit-0 classes (pairwise separable XOR), batch groups, rank of the class reps, best of the 120 relative position permutations per boundary |
+| `merge_cost`, `merge_table`, `damage_weights` | LSB moves (w ^ 1: keeps the wires and the bit-1 parity relations) that merge two neighbouring groups, unweighted or damage-weighted; dead cells written for free |
+| `relation_moves` | live moves a bit-1 parity relation at a slot needs after dead words |
+| `swap_classes` | exact address-permutation freedom (pool-internal / one-body permutations keep every metric): classes of addresses a swap may exchange without breaking a relation |
+
+Measured on P32X (`build/gen/cap-table/NOTES.md`): 25 independent bit-0 classes (no position permutation or column
+order helps), no dead-cell relation at any slot (optimistic bound), all swap classes singletons, and every merge lifts
+err1 / err2 to 0.6-2.2 / 0.16-0.44 at the base weights (a boundary is worth +0.59 % lambda, about 5e-5 of error).
+All table levers on this table are closed; P32X stays the best compliant family.
+
+## 3|8 re-timing of maoxin's kept loaders under the cap (`retime38.py`, 2026-11-23)
+
+    cd src && for k in 1 5 7 11; do ../.venv/bin/python -m gen_chem.retime38 ../build/sub/P32/pf/dfthcsos/angle_k_$k.kmb \
+        ../build/sub/P32X/pf/dfthcsos/submission.npz $k ../build/gen/cap-mixed/out/angle_k_$k.kmb; done      # 2 s each
+    cd src && ../.venv/bin/python -m gen_chem.xor_family ../build/sub/P32X/pf/dfthcsos/submission.npz \
+        ../build/gen/cap-mixed/fam/dfthcsos ../build/gen/cap-mixed/out ../build/sub/P32X/pf/dfthcsos
+    .venv/bin/python src/gen_chem/tests/test_retime38.py      # 3 tests, ~3 s
+
+maoxin123's 30-output loaders (P32 k1/5/7/11, 240 CCX, chain-dependent through 3 wires) are a 3|8 split engine:
+low' = address bits {0,1,2}, high' = (bit 3, h) (153 columns); every cache is a pure high' function, every product is
+(y + A)(y' + B) with A, B in a sliding window of 81 high' caches. A compliant loader needs the 4 low' ANDs in the
+workspace, so the window must shrink to 78. `retime38` keeps maoxin's products and follows maoxin's windows through
+a codim-3 sub-window `W_p cap ker(Phi)` (`Phi` = 3 functionals vanishing on the free functions and on both controls
+of every product of a run; 2 runs suffice). In 3|8 every coset of a large window is one AND away and every release
+is free (phase = quadratic form over the remaining window, CZ / Z only), so the re-timing costs only +6 creations.
+
+| piece | what it does |
+|---|---|
+| `trace` | truth-table run of the chain loader (wires = chain value): product controls, maoxin's live high' window per product, first workspace ANDs, final release order |
+| `split`, `h2tt`, `l2tt`, `Elim` | 3|8 geometry; GF(2) span with the canonical (linear) residual |
+| `Retimer.choose_runs` | longest Phi runs (binary search), first run scored by its rank on the reachable first flag, last run vanishing on maoxin's last 24 released contents (releasable flag) |
+| `Builder` | emits: 4 low' ANDs, the first flag (maoxin's first 78 caches), per product release/rotate and one-AND coset creation, the products, the final releases |
+| `solve_outputs`, `render` | exact re-solve of the output layer (fan-out of every AND, low' / selection parts) on 1219 addresses |
+
+Measured (`build/gen/cap-mixed/NOTES.md`): 246 CCX, 128 qubits for each of k1/5/7/11 (P32X: 268). Family
+`build/gen/cap-mixed/fam` = P32X with these 4 slots: 3,491 T/pass, official PASS chem 256,182,035.290 (-1.289 %),
+FULL_XOR_OK, angle_xor_check PROVEN 15/15; score 32.80693 -> about 32.949. Does not apply to the 24/23-output
+loaders (maoxin's wired loaders are 4|7 with dense mixed caches; no one-AND cosets there).
+
+## Wire absorption: the source's own schedule inside 128 qubits (`cap_pebble.py`, 2026-11-23)
+
+    cd src
+    ../.venv/bin/python -m gen_chem.cap_pebble family ../build/sub/P32/pf/dfthcsos ../build/sub/P32X/pf/dfthcsos/submission.npz OUT --ks 1,5,7,11
+    ../.venv/bin/python -m gen_chem.xor_family ../build/sub/P32X/pf/dfthcsos/submission.npz PF/dfthcsos ../build/sub/P32X/pf/dfthcsos OUT
+    ../.venv/bin/python gen_chem/tests/test_cap_pebble.py      # 10 s
+
+`dewire` re-emits a plan atom by atom and needs (11 + caches) <= 93 live z-free functions; P32's maoxin loaders need
+98 because their packing is rank-level (qubits hold sums of ANDs). `cap_pebble` keeps the source's gates and
+contents instead and removes only the wire qubits where there is no room:
+
+| piece | what it does |
+|---|---|
+| `rewire` | word j's bit-6 qubit (z5 ^ z6 after the leading CX) -> a virtual qubit W_j holding m_j = x_a x_b (exact at 128 + #wires qubits) |
+| `Absorber.sim` | error model: our qubit = rewired qubit + E^j m_j; CX transports E, HMR / Z get a free CZ(x_a, x_b) fixup, CCX / CZ controls need E = 0 -> GF(2) rows on the unknown errors at a window start |
+| `Absorber.plan` | per wire: physical while an idle qubit exists, phantom in between; maximal windows; a window start re-sets the errors with 1 Toffoli (m_j into an idle qubit, CX fan-out, measured uncompute), 2 without an idle qubit |
+| `Absorber.emit` | source gates (bits renamed unique), injections, extra fixups (deferred to affine selection points), carrier blocks built on a wire moved onto one of their sources |
+
+Measured (build/gen/cap-pebble/NOTES.md): P32 kept slots k1/5/7/11 240 -> 258/258/259/258 at 128 qubits (P32X: 268);
+wired slots 217 -> 257 (P32X 228, not used). Family P32X + these 4 = 3,540 T/pass, chem 258,044,210.002, FULL_XOR_OK,
+PROVEN 15/15. Every window holds about 32 CCX (82 unknowns, rank-limited); the error basis does not matter.
