@@ -86,6 +86,45 @@ def test_cutsearch2_reference():
         assert got == want, (zb, got[:5], want[:5])
 
 
+def test_hit_planes_meet_hyperplane():
+    """the hyperplane cap of Steer._csearch2: on real product windows (truth tables, W contains the constant) the
+    hits u in W / const come in planes {u, w, u + w}, so every instance with a hit has one in span(b_1..b_{N-1})."""
+    rng = random.Random(11)
+    nbits = 128
+    full = (1 << nbits) - 1
+    seen = 0
+    for inst in range(40):
+        basis = [rng.getrandbits(nbits) for _ in range(6)]
+        W = [full] + basis
+        EW = rt.span_of(W)
+        # D: a few products of window forms plus random directions (so that some cuts exist)
+        D = [rng.getrandbits(nbits) for _ in range(rng.randrange(20, 60))]
+        for _ in range(rng.randrange(0, 3)):
+            a, b_ = rng.choice(basis), rng.choice(basis)
+            D.append(a & b_ ^ rng.choice(basis))
+        EZ = rt.span_of(W + D)
+        hits = set()
+        for su in range(1, 1 << 6):
+            u = 0
+            for i in range(6):
+                if su >> i & 1:
+                    u ^= basis[i]
+            for sw in range(1, 1 << 7):
+                w = 0
+                for i in range(7):
+                    if sw >> i & 1:
+                        w ^= W[i]
+                p = u & w
+                if EZ.reduce(p)[0] == 0 and EW.reduce(p)[0] != 0:
+                    hits.add(su)
+                    break
+        if hits:
+            seen += 1
+            assert any(su < (1 << 5) for su in hits), (inst, sorted(hits))
+            assert len(hits) >= 3
+    assert seen >= 5, seen
+
+
 def test_dense_anchors():
     q2 = e38.q2_pairs()
     av = e38.choose_anchors_dense(q2, 5)
@@ -109,6 +148,7 @@ if __name__ == "__main__":
     test_q2()
     test_cutsearch_binary()
     test_cutsearch2_reference()
+    test_hit_planes_meet_hyperplane()
     test_dense_anchors()
     test_tensor_and_decomposition()
     if "--full" in sys.argv:

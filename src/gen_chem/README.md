@@ -279,6 +279,10 @@ Toffolis = 4 low' ANDs + 144 creations + P products + 2-AND extras + end temps. 
 - End side: `choose_anchors_dense` (5 dense Q2 combinations, formed by CX on the Q2 qubits, dim Quad(free + A) =
   35 + 8a + a(a-1)/2) kept through the schedule, then `final_release_tower`: closure U of free + A under
   "window cap Quad(U)", release the complement and then level by level: no end temporaries.
+- Hyperplane cap (2026-11-24, build/gen/chem-v4/NOTES.md): hits come in planes {u, w, u + w} (u . (u + w) =
+  u + u . w), and a plane meets span(U_0..U_{g-2}), so when U is a basis of W / const the Gray prefix 2^(g-1) is
+  exhaustive.  The search stops there (same hits as the full 2^g run) and a fallback after it is logged as
+  "(exhaustive: no single-AND cut exists)".  `test_hit_planes_meet_hyperplane` checks the plane property.
 - `--cache`: pickle of the decomposition and the steered first window (schedule options can be re-run in seconds).
 - Default late count is now P - 26 (k1: 71 as before; wired slots with P = 78: 52).
 - `Decomposer(zw_pot=, zw_deficit=)`: optional lookahead among zero-waste pieces (k1 stays at P = 97). Ideas learned from the structure of maoxin123's public P32 loaders (3|8 split,

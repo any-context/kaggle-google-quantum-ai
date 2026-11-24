@@ -28,3 +28,11 @@ slot k-1 loader (public loaders are chain-dependent). Writes the mix (binary kmb
 that it loads the target words; price it with `tools/local_cv.py`.
 
 Tests: `.venv/bin/python tools/tests/test_chem_angle_static_and_mix.py`.
+
+## weight_graft.py
+
+`weight_graft.py BASE_FAMILY SRC_NPZ OUT_FAMILY [--fields W H2_I] [--max-word-diff 181]`: keeps the base loaders
+(byte copies) and every npz field except W / H2_I, which come from a public refit table of the same factorisation
+(U, tree_edges, Hsym_lower, H1_I must be equal; angle_words may differ only in cells that are dead in both tables,
+`gen_chem.free_cells.dead_cells`; optional `--max-word-diff` cap).
+The base loaders' Eq. 72 proof is untouched. Tests: `.venv/bin/python tools/tests/test_chem_weight_graft.py`.

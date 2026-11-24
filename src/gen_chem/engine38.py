@@ -703,7 +703,8 @@ class Steer:
                     self.W.append(ev)
                     self.njunk += 1
                     self.stats["junk"] += 1
-                    self.log(f"  junk (fallback) at |W| {n} m-n {m - n}")
+                    ex = " (exhaustive: no single-AND cut exists)" if getattr(self, "last_exhaustive", False) else ""
+                    self.log(f"  junk (fallback) at |W| {n} m-n {m - n}{ex}")
                     continue
             elif self.search == "gray" and len(self.W) >= self.cmin:
                 found = self._csearch(EZ, EW, Z)
@@ -835,7 +836,13 @@ class Steer:
                         u ^= v
                 U.append(u)
         g = len(U)
-        buf = [struct.pack("<iiiiq", N, g, self.threads, 18, 1 << min(g, self.csteps2))]
+        # hits come in planes: u . w in Z \ W makes w and u + w hits too (u . (u + w) = u + u . w, constants change
+        # the product only by W).  A plane always meets the hyperplane span(U_0..U_{g-2}), i.e. Gray steps
+        # t < 2^(g-1): that prefix is EXHAUSTIVE when U is a basis of W / const (N <= 62), and the lowest-chunk
+        # hits are the same as for the full 2^g space.
+        lg = min(g - 1 if N <= 62 else g, self.csteps2)
+        self.last_exhaustive = N <= 62 and lg == g - 1
+        buf = [struct.pack("<iiiiq", N, g, self.threads, 18, 1 << lg)]
         for u in U:
             for b in basis_:
                 x = comp(u & b, EZ, npos)
