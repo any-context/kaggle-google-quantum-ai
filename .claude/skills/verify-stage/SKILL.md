@@ -19,7 +19,9 @@ flock /tmp/claude-1000/dqi_verify.lock bash -c "ulimit -v 12582912; .venv/bin/py
 ```
 - invsqrt / chem: deterministic, one run. Measurement-dependent invsqrt edits: also `FULL=1 tools/evo/inv_block_fit.py` on the block.
 - DQI: compare static Toffoli-like count and **same-seed value errors** with the base (errors identical or fewer).
-  Default draw = the public LB draw; multi-salt mean is a sanity check only (lineage errors are intrinsic, ~0.34/draw).
+  The local default draw is NOT the board draw: the board uses its own salt (12/01: DQI 3fb3bafb has 1 failed shot at the
+  local default and 0 on the board). Every draw is one sample; 900-qubit lineage: 0.82 failed shots per draw, P(0) 46 %
+  (50 draws, build/evo48/NOTES.md). Rank DQI files by static cost and by the failure rate, not by one draw.
 - Every run lands in `build/cv/ledger.jsonl`.
 
 Chem Eq. 72 check (extra, not scored): add `--chem-xor` to the dfthcsos run and record the verdict (FULL_XOR_OK / FULL_XOR_FAIL) in cv.log and the registry note. Exact proof: `tools/chem/angle_xor_check.py`. The 900-Q DQI needs `ulimit -v 16777216`.

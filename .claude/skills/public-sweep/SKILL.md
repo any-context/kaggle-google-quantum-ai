@@ -14,6 +14,8 @@ kaggle kernels list --competition google-verifiable-quantum-circuit-compilation 
 kaggle datasets list -s "quantum circuit compilation"   # also: invsqrt, dqi, dfthcsos, kickmix
 kaggle competitions leaderboard google-verifiable-quantum-circuit-compilation --show | head -40
 ```
+Mechanical pre-check (no LLM, cron-safe): `.venv/bin/python -I tools/evo/sweep_watch.py` lists new or re-run kernels,
+downloads their outputs, hashes the parts, verifies unknown ones and prints the medal lines; exit 10 = a part beats the base.
 Datasets matter (ozertuu's dataset carried P22). Cheap index: manwithacat/vqcc-apache-public-circuits manifest.
 If the CLI lost auth, say so and ask the user (`! kaggle ...`); never touch `~/.kaggle`.
 Refresh the discussion digest (`tools/fetch_discussions.py`) for briefings / claims.
