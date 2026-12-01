@@ -287,3 +287,23 @@ Toffolis = 4 low' ANDs + 144 creations + P products + 2-AND extras + end temps. 
 - Default late count is now P - 26 (k1: 71 as before; wired slots with P = 78: 52).
 - `Decomposer(zw_pot=, zw_deficit=)`: optional lookahead among zero-waste pieces (k1 stays at P = 97). Ideas learned from the structure of maoxin123's public P32 loaders (3|8 split,
 first window = quadratics + steered products); no code or data of theirs is read by the engine.
+
+## Exact freedom of the word table and planted column relations (`plant38.py`, 2026-12-01: NO GAIN)
+
+    cd src && ../.venv/bin/python -m gen_chem.plant38 IN.npz OUT.npz --plan wired+gauge [--nrand 40] [--report R.json]
+    .venv/bin/python src/gen_chem/tests/test_plant38.py      # 4 tests, ~1 min
+
+Two exact freedoms of a table (official metrics unchanged to 1e-16, `build/evo46/xor-plant/NOTES.md`):
+
+| piece | what it does |
+|---|---|
+| `free_vectors` | dead cells (`free_cells.dead_cells`): any value that keeps the output relations (bit 0, bit5 ^ bit6) of the two loaders that see the cell: about 5 free bits per dead word |
+| `gauge_basis`, `gauge_vectors` | sign gauge of the Givens decode (w -> +-w + 64 c per edge, 75 dims per address, 43 negate words, batch-local) applied to a whole high' column: every output relation stays separable; 2-10 free vectors per column for loaders 1-8, 0-2 later |
+| `Slot.plant`, `plant_table` | relations sum_{hp in S} F_hp = 0 with zero first and second moments of hp over S (`moments`), by exact GF(2) solves: group of unused columns + combination of frozen ones, group pruning, random column orders |
+
+Measured on the goodpjw v43 table: 1,100-2,500 free vectors per wired loader, 122 planted relations over the ten
+wired loaders, column rank 151 -> 134..142. **engine38 does not get cheaper**: its products (y1 + A)(y2 + B) also add
+A B to their outputs, so the high'-only residual of each of the 25 mixed outputs leaves the smaller span again
+(measured: +9 dimensions for 9 relations; the build stops at `solve_outputs`). A relation that also kills the
+residuals needs 25 more conditions, quadratic in the column data and decomposition-dependent. Kept as a tool for
+the exact freedom; not part of any staged family.

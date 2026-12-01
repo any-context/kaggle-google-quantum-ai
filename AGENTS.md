@@ -93,8 +93,11 @@ reach the GPU, `build/` or `data/`. Template and post-processing: `headroom-roun
 
 ## 6. Current state (update when the base moves)
 
-- Next: **P34X** `build/sub/P34X/` staged (CV 32.96538) = P33X + own engine38 k2/k9 at 226 (3,481 T/pass), compliant.
-- Submitted: **P33X** `build/sub/P33X/` staged (CV 32.96048) = P32X + own engine38 loaders on 6 wired slots (3,484 T/pass), FULL_XOR_OK + PROVEN 15/15.
+- Next: **P35X** `build/sub/P35X/` staged 12/01 (CV 33.03127, compliant) = P34X chem unchanged (own loaders 3,481 T/pass, FULL_XOR_OK + PROVEN 15/15) + public invsqrt c52e0b94 (maoxin123, 36 qubits, 60,566.49) + public DQI 3bfc0146 (konrad / Syed generator; default 0 errors, g2 2).
+- Public frontier 12/01: 33.3279 (goodpjw v43 chem 3,304 T/pass, FULL_XOR_FAIL; ~280 teams tied; top 35.007). Not staged. Sweep + analysis: `build/evo45/public-sweep/NOTES.md`.
+- Compliant chem is at its architecture floor (12/01, `build/evo46/xor-plant/NOTES.md`): the public A-type loaders need 87 caches (> 82 ancillas; cap_pebble conversion 244/252 vs ours 222/227); brot = 6 fails the error gates (error_1 4.0); planted column relations from dead cells + the exact sign gauge (`src/gen_chem/plant38.py`, 122 relations, metrics unchanged) give engine38 no saving (the products' A*B terms need the removed directions again); kill moves cost error_1 +0.01..0.37 each. Compliance gap = 177 T/pass = -0.90 % score.
+- Superseded: **P34X** `build/sub/P34X/` (CV 32.96538) = P33X + own engine38 k2/k9 at 226 (3,481 T/pass), compliant; not submitted.
+- Submitted: **P33X** `build/sub/P33X/` (public 32.96044, CV 32.96048) = P32X + own engine38 loaders on 6 wired slots (3,484 T/pass), FULL_XOR_OK + PROVEN 15/15.
 - Submitted (USER 11/23: prefer Eq. 72-compliant): **P32X** `build/sub/P32X/` (CV 32.94907, chem FULL_XOR_OK + PROVEN 15/15). Every chem candidate must pass `--chem-xor` and `tools/chem/angle_xor_check.py` to be staged as primary.
 - Backup (non-compliant chem): **P32** `build/sub/P32/` staged (CV 33.17033) = goodpjw2008 public 33.17029 set unchanged. Chem fails the Eq. 72 full-XOR check (`tools/local_cv.py --chem-xor`, also `tools/chem/angle_xor_check.py` exact proof); every competitive family does.
 - Superseded: **P31** `build/sub/P31/` staged (CV 33.13521, mean of 4 DQI draws 33.08651) = public 33.135 frontier set adopted unchanged: invsqrt Q37 60,955.33 eaafcc6a (rithvikredrouthu / Syed), dqi da01f374 Q900 3.0504e11 (tonylica), chem goodpjw2008 table + maoxin123 3,375-T loaders 251,774,061.5. Our own P30 patches do not transfer (build/evo42/public-sweep/NOTES.md). Generator sources worth vendoring: mliston DQI from source (3.137e11), dziyanavalenta chem loader compiler (3,493 T/pass).
