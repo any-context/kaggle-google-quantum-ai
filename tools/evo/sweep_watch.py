@@ -197,13 +197,13 @@ def main() -> int:
     base = Path(a.base) if a.base else None
     if base is None:
         for line in reversed((ROOT / "submissions" / "registry.jsonl").read_text().splitlines()):
-            if line.strip() and json.loads(line).get("status") == "ready" and (ROOT / "build/sub" / json.loads(line)["id"] / "pf").exists():
+            if line.strip() and json.loads(line).get("status") in ("ready", "submitted") and (ROOT / "build/sub" / json.loads(line)["id"] / "pf").exists():
                 base = ROOT / "build/sub" / json.loads(line)["id"] / "pf"
                 break
     nc = Path(a.nc_base) if a.nc_base else None
     if nc is None:
         for line in reversed((ROOT / "submissions" / "registry.jsonl").read_text().splitlines()):
-            if line.strip() and json.loads(line).get("status") == "ready-nc" and (ROOT / "build/sub" / json.loads(line)["id"] / "pf").exists():
+            if line.strip() and json.loads(line).get("status") in ("ready-nc", "submitted-nc") and (ROOT / "build/sub" / json.loads(line)["id"] / "pf").exists():
                 nc = ROOT / "build/sub" / json.loads(line)["id"] / "pf"
                 break
     cost, xor = ledger_index()
@@ -260,9 +260,13 @@ def main() -> int:
                         if rel2 < -1e-9:
                             line += "  <== BETTER (non-compliant line)"
                             better = True
-                elif rel < (-5e-5 if task == "dqi" else -1e-7) and h != bh.get(task):   # DQI draw noise is about 1e-5
+                elif rel < {"dqi": -5e-5, "invsqrt": -1e-7}.get(task, -1e-12) and h != bh.get(task):
+                    # draw noise: DQI about 1e-5 (failed shots apart), invsqrt about 2e-8 between byte variants
+                    # (HMR outcomes are seeded by the file hash); chem with HMR-free loaders is deterministic
                     line += "  <== BETTER"
                     better = True
+                elif task == "invsqrt" and rel < 0 and h != bh.get(task):
+                    line += f"  (lower by {-rel:.1e}: inside the draw noise of a byte variant)"
             out.append(line + note)
         state["kernels"][ref] = r.get("lastRunTime", state["kernels"].get(ref))
     for ref, r in listed.items():           # kernels that were skipped on purpose are remembered as seen
