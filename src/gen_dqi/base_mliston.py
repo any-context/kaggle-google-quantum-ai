@@ -45,7 +45,11 @@ def sha256(path) -> str:
     return h.hexdigest()
 
 
-def _provision(top: Path, tag_hook: bool = False, kernels: bool = True) -> tuple[Path, Path]:
+TAG_HOOK = Path(__file__).resolve().parent / 'tools/mliston_tag_hook.py'
+FULL_MARK = "elif a.mode == 'full':\n"
+
+
+def _provision(top: Path, tag_hook: bool = False, kernels: bool = True, layers=()) -> tuple[Path, Path]:
     root = top / 'repo'
     shutil.copytree(KIT / 'repo', root, symlinks=True)
     for d, _, fs in os.walk(root):
@@ -80,24 +84,35 @@ def _provision(top: Path, tag_hook: bool = False, kernels: bool = True) -> tuple
             assert t.count(f'{flag} = True ') == 1
             t = t.replace(f'{flag} = True ', f'{flag} = False ')
         ce.write_text(t)
-    if tag_hook:   # analysis variant: stage INFO_TAGs in the production 'full' branch (our hook file)
+    # Own layers: our files, exec'd in order in the globals of the kit's component.py at the start of its production
+    # 'full' branch (names there: b = the circuit builder, V7 = Syed's pipeline module, CE = the kit's extractor
+    # module, inst, a = the argparse namespace, CODE). tag_hook=True is the stage-tag layer (analysis).
+    layers = ([TAG_HOOK] if tag_hook else []) + [Path(x) for x in layers]
+    if layers:
         comp = out / 'code/component.py'
         t = comp.read_text()
-        mark = "elif a.mode == 'full':\n"
-        assert t.count(mark) == 1
-        hook = Path(__file__).resolve().parent / 'tools/mliston_tag_hook.py'
-        shutil.copy(hook, out / 'code/_tag_hook.py')
-        comp.write_text(t.replace(mark, mark + "    exec(compile((CODE / '_tag_hook.py').read_text(), '_tag_hook', 'exec'))\n"))
+        assert t.count(FULL_MARK) == 1
+        lines = ''
+        for i, src in enumerate(layers):
+            name = f'_own_layer_{i}_{src.stem}.py'
+            shutil.copy(src, out / 'code' / name)
+            lines += f"    exec(compile((CODE / {name!r}).read_text(), {name!r}, 'exec'))\n"
+        comp.write_text(t.replace(FULL_MARK, FULL_MARK + lines))
     return root, out
 
 
 def build(work: Path, sandbox: bool = True, trace: bool = False, cpu: str = '0', tag_hook: bool = False,
-          kernels: bool = True, log=print) -> Path:
-    """Build the mliston DQI from source into WORK/mliston_run/build/dqi.kmb (sha checked); reuse if present."""
+          kernels: bool = True, layers=(), name: str | None = None, log=print) -> Path:
+    """Build the mliston DQI from source into WORK/mliston_run/build/dqi.kmb (sha checked); reuse if present.
+    layers: own layer files (see _provision); name: directory suffix for a build with layers (WORK/mliston_<name>).
+    Any variant (layers, tag_hook, kernels=False) is rebuilt every time and is not checked against 3c03fa53."""
     work = Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    variant = not kernels or tag_hook
-    top = work / ('mliston' + ('_tagged' if tag_hook else '') + ('_nokern' if not kernels else '') + ('' if variant else '_run'))
+    layers = [Path(x).resolve() for x in layers]
+    variant = not kernels or tag_hook or bool(layers)
+    assert not layers or name, 'a build with own layers needs a name'
+    top = work / ('mliston' + (f'_{name}' if name else '') + ('_tagged' if tag_hook else '')
+                  + ('_nokern' if not kernels else '') + ('' if variant else '_run'))
     kmb = top / 'build/dqi.kmb'
     if not variant and kmb.exists() and sha256(kmb) == WANT_SHA:
         log(f'mliston: reuse {kmb} (sha {WANT_SHA[:8]})')
@@ -105,7 +120,7 @@ def build(work: Path, sandbox: bool = True, trace: bool = False, cpu: str = '0',
     if top.exists():
         shutil.rmtree(top)
     top.mkdir()
-    root, out = _provision(top, tag_hook, kernels)
+    root, out = _provision(top, tag_hook, kernels, layers)
     entry = root / ENTRY_REL
     inner = ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', f'HOME={out}/home', 'OPENBLAS_NUM_THREADS=1',
              'OMP_NUM_THREADS=1', 'MKL_NUM_THREADS=1', 'taskset', '-c', cpu]
@@ -130,7 +145,7 @@ def build(work: Path, sandbox: bool = True, trace: bool = False, cpu: str = '0',
     if variant:
         if rc != 0:
             raise RuntimeError(f'mliston variant build failed: {res}; see {out}/run.stderr')
-        log(f'mliston variant (tag_hook={tag_hook}, kernels={kernels}): {kmb} sha {res.get("dqi_sha256", "?")[:8]} '
+        log(f'mliston variant (tag_hook={tag_hook}, kernels={kernels}, layers={[x.name for x in layers]}): {kmb} sha {res.get("dqi_sha256", "?")[:8]} '
             f'({res["seconds"]} s)')
         return kmb
     if rc != 0 or not res.get('match'):

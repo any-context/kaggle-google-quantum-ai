@@ -14,6 +14,9 @@
            default pass this reproduces P30's dqi 52ba9691 byte for byte). --no-reroll writes file A + passes.
 --base     mliston: mliston's 32.30740 DQI compiler (Syed v12 source + their extensions) built from the vendored kit
            in a bwrap sandbox (base_mliston -> 3c03fa53, Q889), then our passes (default leaf19, measure_first). No re-roll.
+           --layer FILE --name NAME: own layers = our generator code exec'd inside the kit's builder script at
+           the start of the production branch (stage emitters replaced or wrapped there); the result is not
+           checked against 3c03fa53.
 --base     syed: Syed Asad Ali v12 DQI built from source (base_syed: Syed build.sh -> 7cbe8ecf, then ThemBones
            exact retained products -> d19eebb3), then our passes (default leaf19, measure_first). No re-roll.
 Output: binary kmb (own writer, same bytes as kickmix's format v2). Prints sha256 / md5 and static counts.
@@ -51,6 +54,9 @@ def main(argv=None):
     ap.add_argument('--no-reroll', action='store_true')
     ap.add_argument('--report')
     ap.add_argument('--no-sandbox', action='store_true', help='mliston: run the kit without bubblewrap')
+    ap.add_argument('--layer', dest='layers', action='append', default=[],
+                    help='mliston: own layer file exec\'d in the generator (repeatable, in order); needs --name')
+    ap.add_argument('--name', help='mliston: name of the build with own layers (work dir mliston_<name>)')
     ap.add_argument('--inventory', action='store_true')
     a = ap.parse_args(argv)
     if a.inventory:
@@ -65,9 +71,9 @@ def main(argv=None):
     t0 = time.time()
     if a.base == 'mliston':
         work = Path(a.work) if a.work != ap.get_default('work') else base_syed.REPO / 'build/gen/gen-dqi-mliston/work'
-        src = base_mliston.build(work, sandbox=not a.no_sandbox)
+        src = base_mliston.build(work, sandbox=not a.no_sandbox, layers=a.layers, name=a.name)
         k = K.read(str(src))
-        info = dict(base='mliston', source=str(src), source_sha256=base_mliston.sha256(src))
+        info = dict(base='mliston', source=str(src), source_sha256=base_mliston.sha256(src), layers=a.layers)
         default_passes = ['leaf19', 'measure_first']
         a.no_reroll = True if a.reroll == base_tb901.TICKET_LABEL else a.no_reroll
     elif a.base == 'syed':

@@ -80,3 +80,17 @@ HW-31 19-Toffoli leaf block (manwithacat, Apache-2.0); `templates/leaf20_templat
 - `kernels=False` and `tag_hook=True` (stage INFO_TAGs, `tools/mliston_tag_hook.py`) are analysis/strict variants; only
   the default build is checked against 3c03fa53.
 - `tb_retain(src, work, affine=False)`: ThemBones exact retention (shade012 driver) on any of our outputs (-2 on mliston).
+
+## Own layers on the mliston route (12/02; work notes `build/evo51/NOTES.md`)
+
+`base_mliston.build(work, layers=[files], name=NAME)` (`gen_dqi.build --base mliston --layer FILE --name NAME`) copies our
+layer files into the build's code directory and execs them, in order, in the globals of the kit's `component.py` at the
+start of its production branch (b = builder, V7 = Syed's pipeline, CE, inst, a). A build with layers is not checked
+against 3c03fa53.
+
+| file | what |
+|---|---|
+| `tools/mliston_prof_hook.py` (layer) + `tools/call_profile.py` | analysis: every generator function call and every bilinear product is bracketed by INFO_TAGs; `call_profile X.kmb prof_names.json --json out.json` charges every Toffoli to the emitting call stack, per stage |
+| `tools/own_check.py NAME --layer FILE` | one experiment: build with layers, our passes, official verifier on seeds 1-3 against db78cc48 (333,233.10 / .04 / .09, 0 failed), cost against the frontier |
+| `own/make_border_layer.py OUT.py` | writes the layer "border grid": the converter's 34 border products (H, q) x A as joint kernels K(2,3) x 5 + K(2,2) (ThemBones tables, Apache-2.0, checked here): **-308 Toffolis, verified** (sha 0daeb4d0, static 333,371, default draw 3.13441625e11, 0 errors) |
+| `own/joint_kernels.py`, `own/flip.c` | joint kernels K(m, k) = m words times k words in one rank-one scheme: GF(8)-level tensor, lift through 7 points, field checks; own flip-graph search (has not yet reproduced the published ranks 22 / 32) |
